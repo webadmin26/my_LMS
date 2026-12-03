@@ -3,6 +3,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from app.routers.book_management import router as book_router
 from app.routers.book_shelves import router as shelves_router
 from app.routers.open_library_search import router as open_library_search_router
+from app.routers.deletion import router as deletion_router
 from pathlib import Path
 from fastapi.staticfiles import StaticFiles
 
@@ -19,6 +20,7 @@ app.mount("/uploads", StaticFiles(directory=UPLOAD_FOLDERS), name="uploads")
 app.include_router(book_router)
 app.include_router(shelves_router)
 app.include_router(open_library_search_router)
+app.include_router(deletion_router)
 
 # frontend connection
 app.add_middleware(

@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import ZoomableImage from "../../components/zoomable_image"; // [TEST - ZOOM]
 
 function BookInfo({ onClose, libro }) {
   const [ bookDetails, setBookDetails ] = useState(null);
@@ -50,15 +51,16 @@ function BookInfo({ onClose, libro }) {
           )}
 
           {/* COVER + BOOK DETAILS */}
-          <div className="grid gap-6 sm:grid-cols-[200px_minmax(0,1fr)]">
+          <div className="grid gap-10 sm:grid-cols-[210px_minmax(0,1fr)]">
             {bookDetails?.book_cover_image ? (
-              <img
+              <ZoomableImage
                 src={bookDetails.book_cover_image}
                 alt={`Cover of ${bookDetails.book_title}`}
-                className="mx-auto h-65 w-50 mt-5 object-contain"
+                buttonClassName="mx-auto"
+                className="h-auto w-60 object-contain"
               />
             ) : (
-              <div className="mx-auto flex h-40 w-28 items-center justify-center border border-stone-400 bg-stone-100 text-xs text-stone-500">
+              <div className="mx-auto flex h-65 w-50 items-center justify-center border border-stone-400 bg-stone-100 text-sm text-stone-500">
                 Book Cover
               </div>
             )}

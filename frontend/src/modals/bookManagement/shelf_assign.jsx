@@ -111,6 +111,19 @@ function ShelfAssign({ onClose, assignShelf, onSaved }) {
               : `SHOW SELECTED (${selectedShelfBooks.length})`}
           </button>
 
+          {/* DESELECT: uncheck every book */}
+          <button
+            type="button"
+            onClick={() => {
+              setSelectedShelfBooks([]);
+              setShowSelected(false);
+            }}
+            disabled={selectedShelfBooks.length === 0}
+            className="cursor-pointer rounded-full border border-stone-500 px-3 py-0.5 text-xs font-bold text-stone-600 transition-colors hover:bg-stone-200 disabled:cursor-not-allowed disabled:opacity-40"
+          >
+            DESELECT
+          </button>
+
           {saving && (
             <div role="status" className="ml-auto flex items-center gap-2 pr-2">
               <span className="size-4 animate-spin rounded-full border-2 border-emerald-600 border-t-transparent" />

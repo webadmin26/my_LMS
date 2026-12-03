@@ -1,6 +1,7 @@
 import { useState } from "react";
 
 import AddBook from "./add_book";
+import ZoomableImage from "../../components/zoomable_image"; // [TEST - ZOOM]
 
 function SearchOpenLibrary({ onClose, onBookAdded }) {
   const [searchBy, setSearchBy] = useState("isbn");
@@ -209,11 +210,12 @@ const handleLoadMore = () => {
                   >
                     <td className="px-2 py-1 text-center">
                       {book.cover_url ? (
-                        <img
+                        <ZoomableImage
                           src={book.cover_url}
                           alt={`Cover of ${book.book_title}`}
                           loading="lazy"
-                          className="mx-auto h-30 w-22 object-cover"
+                          buttonClassName="mx-auto"
+                          className="h-30 w-22 object-cover"
                         />
                       ) : (
                         "-"

@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
+import ZoomableImage from "../../components/zoomable_image"; // [TEST - ZOOM]
 
-function AddBook( {book, onClose, onSaved} ){
+function AddBook( {book, isEdit, onClose, onSaved} ){
     const labelStyle = "block text-sm text-stone-600";
     const inputStyle = "w-full bg-white px-2 py-1 text-sm focus:outline-2 focus:outline-emerald-500";
     const headingStyle = "mb-4 text-xl text-stone-600 underline underline-offset-4";
@@ -20,14 +21,17 @@ function AddBook( {book, onClose, onSaved} ){
     const [categoryId, setCategoryId] = useState("");
 
     // Book Description (filled from Open Library)
-    const [description, setDescription] = useState("");
+    const [description, setDescription] = useState(book?.description ?? "");
     const [loadingDescription, setLoadingDescription] = useState(Boolean(book?.work_key));
 
     //Copies + Classification
     const [copies, setCopies] = useState(1);
-    const [ddcNumber, setDdcNumber] = useState("");
-    const [authorNumber, setAuthorNumber] = useState("");
-    const [subjectHeading, setSubjectHeading] = useState("");
+    const [ddcNumber, setDdcNumber] = useState(book?.ddc_number ?? "");
+    const [authorNumber, setAuthorNumber] = useState(book?.author_number ?? "");
+    const [subjectHeading, setSubjectHeading] = useState(book?.subject_heading ?? "");
+
+    //Cover already on file: Open library link for cover or saved cover
+    const savedCover = book?.cover_url ?? book?.book_cover_image;
 
     // Saving the Book (ADD Book button)
     const [saving, setSaving] = useState(false);
@@ -105,11 +109,11 @@ function AddBook( {book, onClose, onSaved} ){
                 return data.cover_url;
             });
         } else {
-            coverURL = Promise.resolve(book?.cover_url ?? null);
+            coverURL = Promise.resolve(savedCover ?? null);
         }
 
-        coverURL.then((coverLink) => fetch("/books", {
-            method: "POST",
+        coverURL.then((coverLink) => fetch(isEdit ? `/books/${book.id}` : "/books", {
+            method: isEdit ? "PUT" : "POST",
             headers: {"Content-Type": "application/json"},
             body: JSON.stringify({
                 book_title: title,
@@ -136,8 +140,13 @@ function AddBook( {book, onClose, onSaved} ){
             })
 
             .then((data) => {
-                setSavedBook(data); // swap the form for the BOOK SAVED popup
-                onSaved(data);      // tell the parent (reloads the book table)
+                if (isEdit) {
+                    onSaved(data); //reload the book table
+                    onClose(); // close the edit form (no BOOK SAVED popup)
+                    return;
+                }
+                setSavedBook(data);
+                onSaved(data);
             })
             .catch((error) => setError(error.message))
             .finally(() => setSaving(false));
@@ -148,21 +157,23 @@ function AddBook( {book, onClose, onSaved} ){
     if (savedBook) {
         return (
             <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
-                <div role="dialog" aria-labelledby="saved-title" className="w-full max-w-md overflow-hidden rounded-lg bg-[#E5E5E5]">
-                    <div id="saved-title" className="bg-emerald-600 py-1.5 text-center text-[15px] font-bold text-white">
+                {/* max-h + flex-col: the popup never grows taller than the window; only the barcode list scrolls */}
+                <div role="dialog" aria-labelledby="saved-title" className="flex max-h-[90dvh] w-full max-w-md flex-col overflow-hidden rounded-lg bg-[#E5E5E5]">
+                    <div id="saved-title" className="shrink-0 bg-emerald-600 py-1.5 text-center text-[15px] font-bold text-white">
                         BOOK SAVED
                     </div>
-                    <div className="px-6 py-4 text-sm text-stone-600">
-                        <p className="mb-2">
-                            <span className="font-bold">{savedBook.book_title}</span> was added with {savedBook.barcodes.length} copies:
+                    <div className="flex min-h-0 flex-col px-6 py-4 text-sm text-stone-600">
+                        <p className="mb-2 shrink-0">
+                            <span className="font-bold">{savedBook.book_title}</span> was added with {savedBook.barcodes.length} {savedBook.barcodes.length === 1 ? "copy" : "copies"}:
                         </p>
-                        <ul className="list-disc pl-5">
+                        {/* Barcode list: scrolls inside the popup, 2 columns so more fit */}
+                        <ul className="min-h-0 overflow-y-auto rounded-md bg-white/60 px-3 py-2 grid grid-cols-1 gap-x-6 gap-y-0.5 sm:grid-cols-2">
                             {savedBook.barcodes.map((code) => (
                                 <li key={code}>{code}</li>
                             ))}
                         </ul>
                     </div>
-                    <footer className="flex justify-end px-6 py-3">
+                    <footer className="flex shrink-0 justify-end px-6 py-3">
                         <button
                             type="button"
                             onClick={onClose}
@@ -183,7 +194,7 @@ function AddBook( {book, onClose, onSaved} ){
 
                 {/* Header */}
                 <div className="flex shrink-0 justify-center bg-[#AE5DCC] py-1.5 text-[15px] font-bold text-white">
-                    ADD BOOK
+                    {isEdit ? "EDIT BOOK" : "ADD BOOK"}
                 </div>
 
                 {/* Scroll area */}
@@ -224,15 +235,18 @@ function AddBook( {book, onClose, onSaved} ){
                         <div className="mb-3 flex flex-col items-center">
                             <p className={labelStyle}>Book Cover</p>
                             <div className="mt-1 h-48 w-36 border border-gray-400 bg-white">
-                                {(book?.cover_url || previewCover) && (
-                                    <img src={book?.cover_url ?? previewCover} alt={`Cover of ${title}`}
+                                {(savedCover || previewCover) && (
+                                    <ZoomableImage
+                                    src={previewCover ?? savedCover}
+                                    alt={`Cover of ${title}`}
+                                    buttonClassName="h-full w-full"
                                     className="h-full w-full object-cover" />
                                 )}
                             </div>
 
 
                         {/* UPLOAD/CHANGE BOOK COVER */}
-                        {!book?.cover_url && (
+                        {(!savedCover || isEdit) && (
                             <>
                                 <input
                                 type="file"
@@ -247,7 +261,7 @@ function AddBook( {book, onClose, onSaved} ){
                                 onClick={() => coverInputRef.current.click()}
                                 className="mt-1 cursor-pointer text-sm font-bold text-stone-600 hover:underline"
                             >
-                                {selectCover ? "CHANGE COVER" : "UPLOAD COVER"}
+                                {selectCover || savedCover ? "CHANGE COVER" : "UPLOAD COVER"}
                             </button>
                             </>
                         )}
@@ -331,6 +345,7 @@ function AddBook( {book, onClose, onSaved} ){
                     </div>
 
                     {/* No. of copies: small box */}
+                    {!isEdit && (
                     <div className="mb-6">
                         <label htmlFor="copies_number" className="block text-sm font-bold text-stone-600">NO. OF COPIES</label>
                         <input 
@@ -341,6 +356,7 @@ function AddBook( {book, onClose, onSaved} ){
                         onChange={(e) => setCopies(e.target.value)}
                         className={`${inputStyle} max-w-36`}/>
                     </div>
+                    )}
 
                     {/* ===== CLASSIFICATION ===== */}
                     <h2 className={headingStyle}>CLASSIFICATION</h2>
@@ -396,7 +412,7 @@ function AddBook( {book, onClose, onSaved} ){
                         disabled={saving}
                         className="cursor-pointer font-bold text-emerald-600 hover:underline disabled:cursor-not-allowed disabled:opacity-40"
                     >
-                        {saving ? "SAVING..." : "ADD BOOK"}
+                        {saving ? "SAVING..." : isEdit ? "SAVE" : "ADD BOOK"}
                     </button>
                 </footer>
 

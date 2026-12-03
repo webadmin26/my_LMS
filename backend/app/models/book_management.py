@@ -10,7 +10,7 @@ class books_table(Base):
     book_title: Mapped[str] = mapped_column(Text)
     author: Mapped[str] = mapped_column(String)
     category_id: Mapped[int] = mapped_column(BigInteger, ForeignKey("categories.id"))
-    publisher: Mapped[str] = mapped_column(String)
+    publisher: Mapped[str] = mapped_column(Text)
     publication_year: Mapped[int] = mapped_column(SmallInteger)
     pages: Mapped[int | None] = mapped_column(SmallInteger)
     ddc_number: Mapped[str | None] = mapped_column(String)

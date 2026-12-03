@@ -9,13 +9,34 @@ import uuid
 from app.database import get_db
 from app.models.book_management import books_table, book_copies_table, categories_table, isbn_table
 from app.models.book_shelves import book_shelves_table
-from app.schemas.book_management import BookListItem, BookInfo, CategoryItem, BookCreate, BookCreated
+from app.schemas.book_management import BookListItem, BookInfo, CategoryItem, BookCreate, BookCreated, BookUpdate
 
 router = APIRouter(prefix="/books", tags=["Books"])
 
 COVER_FOLDER = Path(__file__).resolve().parents[2] / "uploads" / "covers"
 COVER_TYPES = {"image/jpeg": ".jpg", "image/png": ".png", "image/webp": ".webp"}
 MAX_COVER_SIZE = 10 * 1024 * 1024
+
+# Helper: split and clean the ISBN box into two seperate output, isbn_10 and isbn_13 (Used by Add and Edit)
+def split_isbn(isbn_text: str | None):
+
+    isbn_10 = None
+    isbn_13 = None
+    
+    if isbn_text:
+        for part in isbn_text.split(","): # split every isbn/text with "," int to two seperate pieces (e.g. 0345356432, 04553345655 becomes "0345356432" and "04553345655")
+            clean = "".join(char for char in part if char.isdigit() or char in "Xx").upper() # use to clean the seperated text into a clean format (e.g. 904-34054-4044 becomes 904340544044)
+            
+            if not clean:
+                continue # skip an empty string and proceed to the next operation
+            if len(clean) == 10: # counts the cleaned text/string and save as isbn_10 if count is 10
+                isbn_10 = clean 
+            elif len(clean) == 13: # counts the cleaned text/string and save as isbn_13 if count is 13
+                isbn_13 = clean
+            else:
+                raise HTTPException(status_code=400, detail=f"Invalid ISBN: {part.strip()}")
+            
+    return isbn_10, isbn_13
 
 # Endpoint para sa Book Management table
 @router.get("", response_model=list[BookListItem])
@@ -24,19 +45,24 @@ def book_lists(db: Session = Depends(get_db)):
     query = (
         select(
                book_copies_table.barcode,
+               book_copies_table.book_id, # which book this copy belongs to (for "one copy per book" in remove mode)
                books_table.book_title,
                books_table.author,
+               isbn_table.isbn_10, # [TEST - ISBN]
+               isbn_table.isbn_13, # [TEST - ISBN]
                book_copies_table.status,
         )
 
     # Itong code na ito ay para pagsamahin ang books at book_copies na table gamit ang foreign key
     .join(books_table, book_copies_table.book_id == books_table.id)
+    # [TEST - ISBN] outerjoin: a book with no ISBN still shows (isbn_10 / isbn_13 = None)
+    .outerjoin(isbn_table, isbn_table.book_id == books_table.id)
 
     )
 
     return db.execute(query).mappings().all()
 
-#Endpoint para sa Category dropdown ng Add Book form
+#Endpoint para sa Category dropdown ng Add and Edit Form
 @router.get("/categories", response_model=list[CategoryItem])
 def category_list(db: Session = Depends(get_db)):
     
@@ -56,22 +82,7 @@ def category_list(db: Session = Depends(get_db)):
 def add_book(new_book: BookCreate, db: Session = Depends(get_db)):
     
     # STEP 1: Split and clean the inputs from the ISBN box
-    # The form sends ONE box, e.g. "1234567890, 1234567890123" > sort it to isbn_10, and isbn_13
-    isbn_10 = None
-    isbn_13 = None
-    
-    if new_book.isbn:
-        for part in new_book.isbn.split(","): # split every isbn/text with "," int to two seperate pieces (e.g. 0345356432, 04553345655 becomes "0345356432" and "04553345655")
-            clean = "".join(char for char in part if char.isdigit() or char in "Xx").upper() # use to clean the seperated text into a clean format (e.g. 904-34054-4044 becomes 904340544044)
-            
-            if not clean:
-                continue # skip an empty string and proceed to the next operation
-            if len(clean) == 10: # counts the cleaned text/string and save as isbn_10 if count is 10
-                isbn_10 = clean 
-            elif len(clean) == 13: # counts the cleaned text/string and save as isbn_13 if count is 13
-                isbn_13 = clean
-            else:
-                raise HTTPException(status_code=400, detail=f"Invalid ISBN: {part.strip()}")
+    isbn_10, isbn_13 = split_isbn(new_book.isbn) # return value from function "split_isbn"
       
     # STEP 2: Check that the category exists    
     if db.get(categories_table, new_book.category_id) is None: # check if the category input is the same as on the categories_table
@@ -139,6 +150,60 @@ def add_book(new_book: BookCreate, db: Session = Depends(get_db)):
     
     return {"id": book.id, "book_title": book.book_title, "barcodes": barcodes}
 
+# Endpoint para sa Edit Form
+# Flow: React edit form = PUT > /books.{book_id} > find book > check input > change fields + ISBN > commit
+@router.put("/{book_id}")
+def update_book(book_id: int, changes: BookUpdate, db: Session = Depends(get_db)):
+    
+    # Step 1: Find the book being edited
+    book = db.get(books_table, book_id)
+    if book is None:
+        raise HTTPException(status_code=404, detail="Book not found")
+    
+    # Step 2: Split and clean the inputs from the ISBN box
+    isbn_10, isbn_13 = split_isbn(changes.isbn)
+    
+    # Step 3: Check that the category exists
+    if db.get(categories_table, changes.category_id) is None:
+        raise HTTPException(status_code=400, detail="Category not found, Please select category from the dropdown menu.")
+    
+    # Step 4: Stop if the ISBN belogs to another book
+    if isbn_10 and db.execute(select(isbn_table.id).where(isbn_table.isbn_10 == isbn_10, isbn_table.book_id != book_id)).first():
+        raise HTTPException(status_code=409, detail=f"ISBN {isbn_10} is already used by another book.")
+    if isbn_13 and db.execute(select(isbn_table.id).where(isbn_table.isbn_13 == isbn_13, isbn_table.book_id != book_id)).first():
+            raise HTTPException(status_code=409, detail=f"ISBN {isbn_13} is already used by another book.")
+        
+    # Step 5: Change the book's fields
+    book.book_title = changes.book_title
+    book.author = changes.author
+    book.category_id = changes.category_id
+    book.publisher = changes.publisher
+    book.publication_year = changes.publication_year
+    book.pages = changes.pages
+    book.ddc_number = changes.ddc_number or None
+    book.author_number = changes.author_number or None
+    book.subject_heading = changes.subject_heading or None
+    book.description = changes.description or None
+    book.book_cover_image = changes.book_cover_image or None
+    
+    # Step 6: Update the ISBN row
+    isbn_row = db.execute(select(isbn_table).where(isbn_table.book_id == book_id)).scalars().first()
+    
+    if isbn_10 or isbn_13:
+        if isbn_row:
+            isbn_row.isbn_10 = isbn_10 # isbn row exists, change it
+            isbn_row.isbn_13 = isbn_13 # isbn row exists, change it
+        else:
+            db.add(isbn_table(book_id=book_id, isbn_10=isbn_10, isbn_13=isbn_13)) # if no isbn row, create it
+    
+    elif isbn_row:
+        db.delete(isbn_row)
+        
+    # Step 7: Save Everything at once
+    db.commit()
+    
+    return {"id": book.id, "book_title": book.book_title}
+
 # Endpoint para sa Pag Upload ng Book Cover
 @router.post("/cover", status_code=201)
 async def book_cover(image: UploadFile = File(...)):
@@ -154,6 +219,7 @@ async def book_cover(image: UploadFile = File(...)):
     (COVER_FOLDER / file_name).write_bytes(data)
     
     return {"cover_url": f"/uploads/covers/{file_name}"}
+
                     
 # Endpoint para sa book_info modal
 @router.get("/{barcode}", response_model=BookInfo)

@@ -5,6 +5,8 @@ import AddOption from "../../modals/bookManagement/addbook_option";
 import BookShelves from "./book_shelves";
 import SearchOpenLibrary from "../../modals/bookManagement/open_library_search";
 import AddBook from "../../modals/bookManagement/add_book";
+import BookDeletion from "../../dialog_box/book_management/book_deletion";
+import BulkDeletion from "../../dialog_box/book_management/bulk_deletion";
 
 function BookManagement() {
   /* Which tab is showing: "books" (table) or "shelves" */
@@ -21,6 +23,33 @@ function BookManagement() {
   const [addOption, setAddOption] = useState(false);
   const [isOpenLibraryOpen, setIsOpenLibraryOpen] = useState(false);
   const [isAddFormOpen, setIsAddFormOpen] = useState(false);
+  const [editBook, setEditBook] = useState(null);
+  const [confirmDelete, setConfirmDelete] = useState(null);
+
+  /* Remove mode: shows the checkbox column + Delete on each row */
+  const [isRemoveMode, setIsRemoveMode] = useState(false);
+  const [checkedBarcodes, setCheckedBarcodes] = useState([]); // barcodes of the checked rows
+  const [showSelected, setShowSelected] = useState(false); // true = only the checked rows are shown
+  const [bulkCopies, setBulkCopies] = useState(null); // checked rows sent to the REMOVE dialog (null = closed)
+  const [copyView, setCopyView] = useState("all"); // Book ID dropdown: "all" copies or "one" copy per book
+
+  /* Turn remove mode on/off (clear the checks when leaving it) */
+  const toggleRemoveMode = () => {
+    setIsRemoveMode(!isRemoveMode);
+    setCheckedBarcodes([]);
+    setShowSelected(false);
+    setCopyView("all");
+    setActiveTab("books");
+  };
+
+  /* Check / uncheck one row */
+  const toggleChecked = (barcode) => {
+    setCheckedBarcodes((current) =>
+      current.includes(barcode)
+        ? current.filter((code) => code !== barcode)
+        : [...current, barcode],
+    );
+  };
 
   /* Backend connection: load the book list (also called again after a book is added) */
   const loadBooks = () => {
@@ -42,6 +71,19 @@ function BookManagement() {
     loadBooks();
   }, []);
 
+  /* Book Edit: load the full book details first, then open the edit form */
+  const handleEditBook = (row) => {
+    fetch(`/books/${encodeURIComponent(row.barcode)}`)
+      .then((response) => {
+        if (!response.ok) {
+          throw new Error("Failed to load book details");
+        }
+        return response.json();
+      })
+      .then((data) => setEditBook(data))
+      .catch((error) => console.error(error));
+  };
+
   /* Filter books by status */
   const filteredBooks =
     statusFilter === "all"
@@ -49,8 +91,14 @@ function BookManagement() {
       : books.filter((book) => book.status === statusFilter);
 
   /* Search Filter */
-  const searchedBooks = filteredBooks.filter((item) =>
-    item[searchBy].toLowerCase().includes(searchText.toLowerCase()),
+  /* [TEST - ISBN] ISBN search: both ISBNs, ignoring dashes/spaces ("978-0-439" finds "9780439...") */
+  const onlyIsbnChars = (text) => text.replace(/[^0-9xX]/g, "").toLowerCase();
+  const searchedBooks = filteredBooks.filter((book) =>
+    searchBy === "isbn"
+      ? onlyIsbnChars(`${book.isbn_10 ?? ""} ${book.isbn_13 ?? ""}`).includes(
+          onlyIsbnChars(searchText),
+        )
+      : (book[searchBy] ?? "").toLowerCase().includes(searchText.toLowerCase()),
   );
 
   /* Sort rows by book title (A-Z, numbers in natural order), then by barcode */
@@ -61,6 +109,19 @@ function BookManagement() {
         sensitivity: "base",
       }) || a.barcode.localeCompare(b.barcode, undefined, { numeric: true }),
   );
+
+  /* "Show selected" view: keep only the checked rows */
+  const shownRows = showSelected
+    ? sortedBooks.filter((book) => checkedBarcodes.includes(book.barcode))
+    : sortedBooks;
+
+  /* Remove mode, Book ID dropdown "One copy per book": keep only the first row of each book */
+  const visibleBooks =
+    isRemoveMode && copyView === "one"
+      ? shownRows.filter(
+          (book, index) => shownRows.findIndex((other) => other.book_id === book.book_id) === index,
+        )
+      : shownRows;
 
   return (
     <section className="mt-1 min-w-0 min-h-0 p-4">
@@ -77,6 +138,7 @@ function BookManagement() {
         </h2>
 
         <div className="flex items-center gap-2">
+          {/* ADD BOOK */}
           <button
             type="button"
             onClick={() => setAddOption(true)}
@@ -84,17 +146,31 @@ function BookManagement() {
           >
             ADD BOOK
           </button>
+
+          {/* REMOVE BOOK: turns remove mode on/off (green + underline while on) */}
           <button
             type="button"
-            className="cursor-pointer px-3 py-1 font-semibold text-sm text-stone-600 hover:text-emerald-600 transition-colors duration-150"
+            onClick={toggleRemoveMode}
+            aria-pressed={isRemoveMode}
+            className={`cursor-pointer px-3 py-1 font-semibold text-sm hover:text-emerald-600 transition-colors duration-150 ${
+              isRemoveMode
+                ? "text-emerald-600 underline underline-offset-4"
+                : "text-stone-600"
+            }`}
           >
-            PRINT BARCODE
+            REMOVE BOOK
           </button>
+
+          {/* BOOK SHELVES */}
           <button
             type="button"
             onClick={() => {
               setActiveTab("shelves");
               setIsAssignMode(false);
+              setIsRemoveMode(false);
+              setCheckedBarcodes([]);
+              setShowSelected(false);
+              setCopyView("all");
             }}
             aria-current={activeTab === "shelves" ? "page" : undefined}
             className={`cursor-pointer px-3 py-1 font-semibold text-sm hover:text-emerald-600 transition-colors duration-150 ${
@@ -104,6 +180,14 @@ function BookManagement() {
             }`}
           >
             BOOK SHELVES
+          </button>
+
+          {/* PRINT BARCODE */}
+          <button
+            type="button"
+            className="cursor-pointer px-3 py-1 font-semibold text-sm text-stone-600 hover:text-emerald-600 transition-colors duration-150"
+          >
+            PRINT BARCODE
           </button>
         </div>
       </div>
@@ -138,16 +222,76 @@ function BookManagement() {
               aria-label="Search books by"
               className="bg-stone-300 px-2 py-0.5 text-sm"
             >
+              <option value="isbn">ISBN</option>
+              {/* [TEST - ISBN] first option */}
               <option value="barcode">Book ID</option>
               <option value="book_title">Title</option>
               <option value="author">Author</option>
             </select>
+
+            {/* Toggle: all books / only the selected books (remove mode only, same look as the shelf modals) */}
+            {isRemoveMode && (
+              <button
+                type="button"
+                aria-pressed={showSelected}
+                onClick={() => setShowSelected(!showSelected)}
+                disabled={checkedBarcodes.length === 0 && !showSelected}
+                className={`cursor-pointer rounded-full border border-emerald-600 px-3 py-0.5 text-xs font-bold transition-colors disabled:cursor-not-allowed disabled:opacity-40 ${
+                  showSelected
+                    ? "bg-emerald-600 text-white"
+                    : "text-emerald-600 hover:bg-emerald-100"
+                }`}
+              >
+                {showSelected
+                  ? "SHOW ALL BOOKS"
+                  : `SHOW SELECTED (${checkedBarcodes.length})`}
+              </button>
+            )}
+
+            {/* DESELECT: uncheck every row (remove mode only) */}
+            {isRemoveMode && (
+              <button
+                type="button"
+                onClick={() => {
+                  setCheckedBarcodes([]);
+                  setShowSelected(false);
+                }}
+                disabled={checkedBarcodes.length === 0}
+                className="cursor-pointer rounded-full border border-stone-500 px-3 py-0.5 text-xs font-bold text-stone-600 transition-colors hover:bg-stone-200 disabled:cursor-not-allowed disabled:opacity-40"
+              >
+                DESELECT
+              </button>
+            )}
+
+            {/* REMOVE: deletes all checked copies at once (remove mode only) */}
+            {isRemoveMode && (
+              <button
+                type="button"
+                onClick={() =>
+                  setBulkCopies(books.filter((book) => checkedBarcodes.includes(book.barcode)))
+                }
+                disabled={checkedBarcodes.length === 0}
+                className="cursor-pointer rounded-full border border-red-600 px-3 py-0.5 text-xs font-bold text-red-600 transition-colors hover:bg-red-50 disabled:cursor-not-allowed disabled:opacity-40"
+              >
+                REMOVE{checkedBarcodes.length > 0 ? ` (${checkedBarcodes.length})` : ""}
+              </button>
+            )}
           </div>
 
           <div className="mt-6 max-h-[70dvh] overflow-auto">
-            <table className="table-fixed w-full min-w-160 text-left">
+            <table className="table-fixed w-full min-w-3xl text-left">
+              {/* [TEST - ISBN] min-w-160 → min-w-192 for the extra column */}
               <thead className="bg-emerald-500 text-white">
                 <tr>
+                  {/* Checkbox column: only in remove mode (header stays empty) */}
+                  {isRemoveMode && (
+                    <th
+                      scope="col"
+                      className="w-10 px-3 py-1 font-normal sticky top-0 z-10 bg-emerald-500"
+                    >
+                      <span className="sr-only">Select</span>
+                    </th>
+                  )}
                   <th
                     scope="col"
                     className="px-4 py-1 font-normal sticky top-0 z-10 bg-emerald-500"
@@ -156,19 +300,41 @@ function BookManagement() {
                   </th>
                   <th
                     scope="col"
-                    className="px-4 py-1 font-normal sticky top-0 z-10 w-[30%] bg-emerald-500"
+                    className="px-4 py-1 font-normal sticky top-0 z-10 w-[25%] bg-emerald-500 text-nowrap"
                   >
                     Title
+                    {/* Remove mode only: all copies, or one copy per book (to pick whole books to remove) */}
+                    {isRemoveMode && (
+                      <select
+                        value={copyView}
+                        onChange={(e) => {
+                          setCopyView(e.target.value);
+                          setCheckedBarcodes([]); // start fresh: hidden rows must not stay checked
+                          setShowSelected(false);
+                        }}
+                        aria-label="Show all copies or one copy per book"
+                        className="ml-2 bg-white text-stone-600 text-xs"
+                      >
+                        <option value="all">All copies</option>
+                        <option value="one">One per book</option>
+                      </select>
+                    )}
                   </th>
                   <th
                     scope="col"
-                    className="px-4 py-1 font-normal sticky top-0 z-10 w-[20%] bg-emerald-500"
+                    className="px-2 py-1 font-normal sticky top-0 z-10 w-[20%] bg-emerald-500"
                   >
                     Author
                   </th>
                   <th
                     scope="col"
-                    className="px-4 py-1 font-normal sticky top-0 z-10 bg-emerald-500 text-nowrap"
+                    className="px-4 py-1 font-normal sticky top-0 z-10 bg-emerald-500"
+                  >
+                    ISBN
+                  </th>
+                  <th
+                    scope="col"
+                    className="w-36 px-4 py-1 font-normal sticky top-0 z-10 bg-emerald-500 text-nowrap"
                   >
                     Status
                     {/* Filter system para ifilter and mga libro sa table base sa status nila  */}
@@ -188,7 +354,7 @@ function BookManagement() {
                   </th>
                   <th
                     scope="col"
-                    className="px-4 py-1 font-normal sticky top-0 z-10 bg-emerald-500"
+                    className="w-32 px-4 py-1 font-normal sticky top-0 z-10 bg-emerald-500"
                   >
                     Action
                   </th>
@@ -196,51 +362,88 @@ function BookManagement() {
               </thead>
 
               <tbody>
-                {sortedBooks.map((item) => (
+                {visibleBooks.map((book) => (
                   <tr
-                    key={item.barcode}
-                    className="border-b border-stone-300 font-semibold text-stone-600 hover:bg-emerald-100 transition-colors"
+                    key={book.barcode}
+                    className={`border-b border-stone-300 font-semibold text-stone-600 hover:bg-emerald-100 transition-colors ${
+                      checkedBarcodes.includes(book.barcode) ? "bg-emerald-50" : ""
+                    }`}
                   >
-                    <td className="px-4 py-1.5 text-sm">{item.barcode}</td>
+                    {/* Row checkbox: only in remove mode */}
+                    {isRemoveMode && (
+                      <td className="px-3 py-1.5">
+                        <input
+                          type="checkbox"
+                          aria-label={`Select ${book.barcode}`}
+                          checked={checkedBarcodes.includes(book.barcode)}
+                          onChange={() => toggleChecked(book.barcode)}
+                          className="size-4 cursor-pointer accent-emerald-600"
+                        />
+                      </td>
+                    )}
+                    <td className="px-4 py-1.5 text-sm">{book.barcode}</td>
                     <td className="px-4 py-1.5 text-sm whitespace-normal wrap-anywhere">
                       <span className="font-semibold text-stone-600">
-                        {item.book_title.split(": ")[0]}
+                        {book.book_title.split(": ")[0]}
                       </span>
-                      {item.book_title.includes(": ") && (
+                      {book.book_title.includes(": ") && (
                         <span className="block font-medium text-stone-600">
-                          {item.book_title.split(": ").slice(1).join(": ")}
+                          {book.book_title.split(": ").slice(1).join(": ")}
                         </span>
                       )}
                     </td>
+                    <td className="px-2 py-1.5 text-sm text-stone-600 whitespace-normal wrap-anywhere">
+                      {book.author}
+                    </td>
+                    {/* [TEST - ISBN] one line per ISBN, "—" when the book has none */}
                     <td className="px-4 py-1.5 text-sm text-stone-600 whitespace-normal wrap-anywhere">
-                      {item.author}
+                      {book.isbn_13 || book.isbn_10 ? (
+                        <>
+                          {book.isbn_10 && (
+                            <span className="block">{book.isbn_10}</span>
+                          )}
+                          {book.isbn_13 && (
+                            <span className="block">{book.isbn_13}</span>
+                          )}
+                        </>
+                      ) : (
+                        "—"
+                      )}
                     </td>
                     <td className="px-4 py-1.5 text-sm text-stone-600 capitalize">
-                      {item.status}
+                      {book.status}
                     </td>
                     <td className="px-3">
                       <button
                         type="button"
                         onClick={() => {
                           setIsBookInfoOpen(true);
-                          setSelectedBook(item);
+                          setSelectedBook(book);
                         }}
                         className="cursor-pointer px-1 py-0.5 text-sm font-semibold text-stone-600 hover:underline"
                       >
                         View
                       </button>
-                      <button
-                        type="button"
-                        className="cursor-pointer px-1 py-0.5 text-sm font-semibold text-stone-600 hover:underline"
-                      >
-                        Edit
-                      </button>
-                      <button
-                        type="button"
-                        className="cursor-pointer px-1 py-0.5 text-sm font-semibold text-stone-600 hover:underline"
-                      >
-                        Delete
-                      </button>
+                      {/* Edit: hidden in remove mode */}
+                      {!isRemoveMode && (
+                        <button
+                          type="button"
+                          onClick={() => handleEditBook(book)}
+                          className="cursor-pointer px-1 py-0.5 text-sm font-semibold text-stone-600 hover:underline"
+                        >
+                          Edit
+                        </button>
+                      )}
+                      {/* Delete: only in remove mode, and hidden while copies are checked (REMOVE is used then) */}
+                      {isRemoveMode && checkedBarcodes.length === 0 && (
+                        <button
+                          type="button"
+                          onClick={() => setConfirmDelete(book)}
+                          className="cursor-pointer px-1 py-0.5 text-sm font-semibold text-red-600 hover:underline"
+                        >
+                          Delete
+                        </button>
+                      )}
                     </td>
                   </tr>
                 ))}
@@ -249,7 +452,7 @@ function BookManagement() {
                 {loading && (
                   <tr>
                     <td
-                      colSpan={5}
+                      colSpan={isRemoveMode ? 7 : 6}
                       role="status"
                       className="px-4 py-6 text-center"
                     >
@@ -261,13 +464,13 @@ function BookManagement() {
                 )}
 
                 {/* Search Result when no books found it Returns "No Books Found" */}
-                {searchedBooks.length === 0 && !error && !loading && (
+                {visibleBooks.length === 0 && !error && !loading && (
                   <tr>
                     <td
-                      colSpan={5}
+                      colSpan={isRemoveMode ? 7 : 6}
                       className="px-4 py-6 text-center text-sm text-stone-500"
                     >
-                      No book record found in the database.
+                      {showSelected ? "No books selected." : "No book record found in the database."}
                     </td>
                   </tr>
                 )}
@@ -275,7 +478,7 @@ function BookManagement() {
                 {/* If backend fails show this conditional error message from "setError useState"*/}
                 {error && (
                   <tr>
-                    <td colSpan={5} className="text-center">
+                    <td colSpan={isRemoveMode ? 7 : 6} className="text-center">
                       <p role="alert" className="mt-6 text-sm text-red-600">
                         {error}
                       </p>
@@ -324,6 +527,38 @@ function BookManagement() {
         <AddBook
           onClose={() => setIsAddFormOpen(false)}
           onSaved={() => loadBooks()}
+        />
+      )}
+
+      {/* Edit Book */}
+      {editBook && (
+        <AddBook
+          isEdit
+          book={editBook}
+          onClose={() => setEditBook(null)}
+          onSaved={() => loadBooks()}
+        />
+      )}
+
+      {/* Delete Book Copy */}
+      {confirmDelete && (
+        <BookDeletion
+          book={confirmDelete}
+          onClose={() => setConfirmDelete(null)}
+          onDeleted={() => loadBooks()}
+        />
+      )}
+
+      {/* Remove the checked copies */}
+      {bulkCopies && (
+        <BulkDeletion
+          copies={bulkCopies}
+          onClose={() => setBulkCopies(null)}
+          onDeleted={() => {
+            loadBooks();
+            setCheckedBarcodes([]);
+            setShowSelected(false);
+          }}
         />
       )}
     </section>
