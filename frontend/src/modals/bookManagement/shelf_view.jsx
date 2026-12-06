@@ -10,6 +10,7 @@ function ShelfView({ onClose, viewShelf, onRemoved }) {
   const [searchText, setSearchText] = useState("");
   const [searchBy, setSearchBy] = useState("barcode");
   const [showSelected, setShowSelected] = useState(false);
+  const [isRemoveMode, setIsRemoveMode] = useState(false); // REMOVE BOOK mode: shows the checkboxes + REMOVE
 
   /* Load the copies on this shelf: GET /shelves/{code}/books */
   useEffect(() => {
@@ -105,44 +106,82 @@ function ShelfView({ onClose, viewShelf, onRemoved }) {
             <option value="author">Author</option>
           </select>
 
-          {/* Toggle: all books / only the selected books */}
-          <button
-            type="button"
-            aria-pressed={showSelected}
-            onClick={() => setShowSelected(!showSelected)}
-            disabled={selectedShelfBooks.length === 0 && !showSelected}
-            className={`cursor-pointer rounded-full border border-emerald-600 px-3 py-0.5 text-xs font-bold transition-colors disabled:cursor-not-allowed disabled:opacity-40 ${
-              showSelected
-                ? "bg-emerald-600 text-white"
-                : "text-emerald-600 hover:bg-emerald-100"
-            }`}
-          >
-            {showSelected
-              ? "SHOW ALL BOOKS"
-              : `SHOW SELECTED (${selectedShelfBooks.length})`}
-          </button>
+          {/* SHOW SELECTED + DESELECT AREA (REMOVE BOOK mode only) */}
+          {isRemoveMode && (
+            <>
+              {/* Toggle: all books / only the selected books */}
+              <button
+                type="button"
+                aria-pressed={showSelected}
+                onClick={() => setShowSelected(!showSelected)}
+                disabled={selectedShelfBooks.length === 0 && !showSelected}
+                className={`cursor-pointer rounded-full border border-emerald-600 px-3 py-0.5 text-xs font-bold transition-colors disabled:cursor-not-allowed disabled:opacity-40 ${
+                  showSelected
+                    ? "bg-emerald-600 text-white"
+                    : "text-emerald-600 hover:bg-emerald-100"
+                }`}
+              >
+                {showSelected
+                  ? "SHOW ALL BOOKS"
+                  : `SHOW SELECTED (${selectedShelfBooks.length})`}
+              </button>
 
-          {/* DESELECT: uncheck every book */}
-          <button
-            type="button"
-            onClick={() => {
-              setSelectedShelfBooks([]);
-              setShowSelected(false);
-            }}
-            disabled={selectedShelfBooks.length === 0}
-            className="cursor-pointer rounded-full border border-stone-500 px-3 py-0.5 text-xs font-bold text-stone-600 transition-colors hover:bg-stone-200 disabled:cursor-not-allowed disabled:opacity-40"
-          >
-            DESELECT
-          </button>
+              {/* DESELECT: uncheck every book */}
+              <button
+                type="button"
+                onClick={() => {
+                  setSelectedShelfBooks([]);
+                  setShowSelected(false);
+                }}
+                disabled={selectedShelfBooks.length === 0}
+                className="cursor-pointer rounded-full border border-stone-500 px-3 py-0.5 text-xs font-bold text-stone-600 transition-colors hover:bg-stone-200 disabled:cursor-not-allowed disabled:opacity-40"
+              >
+                DESELECT
+              </button>
 
-          {removing && (
-            <div role="status" className="ml-auto flex items-center gap-2 pr-2">
-              <span className="size-4 animate-spin rounded-full border-2 border-red-600 border-t-transparent" />
-              <span className="text-lg font-semibold text-stone-600">
-                Removing...
-              </span>
-            </div>
+              {/* REMOVE (n): opens the confirm box for the checked books (red pill, beside DESELECT) */}
+              <button
+                type="button"
+                onClick={() => setIsConfirmOpen(true)}
+                disabled={selectedShelfBooks.length === 0 || removing}
+                className="cursor-pointer rounded-full border border-red-600 px-3 py-0.5 text-xs font-bold text-red-600 transition-colors hover:bg-red-50 disabled:cursor-not-allowed disabled:opacity-40"
+              >
+                {removing
+                  ? "REMOVING..."
+                  : `REMOVE${selectedShelfBooks.length > 0 ? ` (${selectedShelfBooks.length})` : ""}`}
+              </button>
+            </>
           )}
+
+          {/* RIGHT SIDE AREA: removing spinner + REMOVE BOOK toggle */}
+          <div className="ml-auto flex items-center gap-4">
+            {removing && (
+              <div role="status" className="flex items-center gap-2">
+                <span className="size-4 animate-spin rounded-full border-2 border-red-600 border-t-transparent" />
+                <span className="text-lg font-semibold text-stone-600">
+                  Removing...
+                </span>
+              </div>
+            )}
+
+            {/* REMOVE BOOK: turns the remove mode on/off (leaving it clears the checks) */}
+            <button
+              type="button"
+              onClick={() => {
+                setIsRemoveMode(!isRemoveMode);
+                setSelectedShelfBooks([]);
+                setShowSelected(false);
+              }}
+              aria-pressed={isRemoveMode}
+              className={`cursor-pointer px-3 py-1 font-semibold text-sm hover:text-emerald-600 transition-colors duration-150 ${
+                isRemoveMode
+                  ? "text-emerald-600 underline underline-offset-4"
+                  : "text-stone-600"
+              }`}
+            >
+              REMOVE BOOK
+            </button>
+          </div>
         </div>
 
         {/* Table Layout */}
@@ -150,12 +189,15 @@ function ShelfView({ onClose, viewShelf, onRemoved }) {
           <table className="w-full min-w-248 table-fixed text-left">
             <thead className="bg-[#3FB584] text-white sticky top-0 z-10">
               <tr>
-                <th
-                  scope="col"
-                  className="w-15 text-center px-3.5 py-1 font-normal text-sm"
-                >
-                  SELECT
-                </th>
+                {/* SELECT column (REMOVE BOOK mode only) */}
+                {isRemoveMode && (
+                  <th
+                    scope="col"
+                    className="w-15 text-center px-3.5 py-1 font-normal text-sm"
+                  >
+                    SELECT
+                  </th>
+                )}
                 <th scope="col" className="px-4 py-1 font-normal text-sm">
                   BOOK ID
                 </th>
@@ -183,25 +225,30 @@ function ShelfView({ onClose, viewShelf, onRemoved }) {
               {visibleBooks.map((books) => (
                 <tr
                   key={books.barcode}
-                  className="border-b border-stone-300 font-semibold transition-colors hover:bg-emerald-100"
+                  className={`border-b border-stone-300 font-semibold transition-colors hover:bg-emerald-100 ${
+                    selectedShelfBooks.includes(books.barcode) ? "bg-emerald-50" : ""
+                  }`}
                 >
-                  <td className="px-3.5 text-center py-1.5">
-                    <input
-                      type="checkbox"
-                      aria-label={`Select ${books.barcode}`}
-                      checked={selectedShelfBooks.includes(books.barcode)}
-                      onChange={() =>
-                        setSelectedShelfBooks(
-                          selectedShelfBooks.includes(books.barcode)
-                            ? selectedShelfBooks.filter(
-                                (temp_code) => temp_code !== books.barcode,
-                              )
-                            : [...selectedShelfBooks, books.barcode],
-                        )
-                      }
-                      className="size-4 cursor-pointer align-middle accent-emerald-600"
-                    />
-                  </td>
+                  {/* CHECKBOX AREA (REMOVE BOOK mode only) */}
+                  {isRemoveMode && (
+                    <td className="px-3.5 text-center py-1.5">
+                      <input
+                        type="checkbox"
+                        aria-label={`Select ${books.barcode}`}
+                        checked={selectedShelfBooks.includes(books.barcode)}
+                        onChange={() =>
+                          setSelectedShelfBooks(
+                            selectedShelfBooks.includes(books.barcode)
+                              ? selectedShelfBooks.filter(
+                                  (temp_code) => temp_code !== books.barcode,
+                                )
+                              : [...selectedShelfBooks, books.barcode],
+                          )
+                        }
+                        className="size-4 cursor-pointer align-middle accent-emerald-600"
+                      />
+                    </td>
+                  )}
                   <td className="px-4 py-1.5 text-sm">{books.barcode}</td>
                   <td className="px-4 py-1.5 text-sm whitespace-normal wrap-anywhere">
                     {/* Main title (before ": ") semibold, subtitle on its own line */}
@@ -229,7 +276,7 @@ function ShelfView({ onClose, viewShelf, onRemoved }) {
 
               {loading && (
                 <tr>
-                  <td colSpan={8} role="status" className="py-6 text-center">
+                  <td colSpan={isRemoveMode ? 8 : 7} role="status" className="py-6 text-center">
                     <p className="loader text-sm font-semibold text-stone-600">
                       Loading books...
                     </p>
@@ -240,7 +287,7 @@ function ShelfView({ onClose, viewShelf, onRemoved }) {
               {/* Empty shelf / no search match */}
               {visibleBooks.length === 0 && !loading && !error && (
                 <tr>
-                  <td colSpan={8} className="py-6 text-center text-sm text-stone-500">
+                  <td colSpan={isRemoveMode ? 8 : 7} className="py-6 text-center text-sm text-stone-500">
                     {shelfBooks.length === 0
                       ? "No books on this shelf yet."
                       : showSelected
@@ -254,7 +301,7 @@ function ShelfView({ onClose, viewShelf, onRemoved }) {
               {error && (
                 <tr>
                   <td
-                    colSpan={8}
+                    colSpan={isRemoveMode ? 8 : 7}
                     role="alert"
                     className="py-6 text-center text-sm text-red-600"
                   >
@@ -266,33 +313,25 @@ function ShelfView({ onClose, viewShelf, onRemoved }) {
           </table>
         </div>
 
-        {/* Footer Buttons */}
-        <div className="mt-auto flex items-center justify-end gap-8 px-6 py-4">
-          {/* Selected books counter */}
-          <p
-            aria-live="polite"
-            className="mr-auto text-sm font-semibold text-stone-600"
-          >
-            Selected:{" "}
-            <span className="text-red-600">{selectedShelfBooks.length}</span>{" "}
-            {selectedShelfBooks.length === 1 ? "book" : "books"}
-          </p>
+        {/* Footer: CLOSE in the center, selected counter on the left (REMOVE BOOK mode only) */}
+        <div className="relative mt-auto flex items-center justify-center px-6 py-4">
+          {/* Selected books counter (REMOVE BOOK mode only) */}
+          {isRemoveMode && (
+            <p
+              aria-live="polite"
+              className="absolute left-6 text-sm font-semibold text-stone-600"
+            >
+              Selected:{" "}
+              <span className="text-red-600">{selectedShelfBooks.length}</span>{" "}
+              {selectedShelfBooks.length === 1 ? "book" : "books"}
+            </p>
+          )}
           <button
             type="button"
             onClick={onClose}
-            className="cursor-pointer text-sm font-bold text-stone-600 hover:underline"
+            className="cursor-pointer font-bold text-stone-600 hover:underline"
           >
             CLOSE
-          </button>
-          <button
-            type="button"
-            onClick={() => setIsConfirmOpen(true)}
-            disabled={selectedShelfBooks.length === 0 || removing}
-            className="cursor-pointer text-sm font-bold text-red-600 hover:underline disabled:cursor-not-allowed disabled:opacity-40 disabled:no-underline"
-          >
-            {removing
-              ? "REMOVING..."
-              : `REMOVE${selectedShelfBooks.length > 0 ? ` (${selectedShelfBooks.length})` : ""}`}
           </button>
         </div>
 
@@ -321,14 +360,14 @@ function ShelfView({ onClose, viewShelf, onRemoved }) {
                   type="button"
                   autoFocus
                   onClick={() => setIsConfirmOpen(false)}
-                  className="cursor-pointer text-sm font-bold text-stone-600 hover:underline"
+                  className="cursor-pointer font-bold text-stone-600 hover:underline"
                 >
                   CANCEL
                 </button>
                 <button
                   type="button"
                   onClick={handleRemove}
-                  className="cursor-pointer text-sm font-bold text-red-600 hover:underline"
+                  className="cursor-pointer font-bold text-red-600 hover:underline"
                 >
                   REMOVE
                 </button>

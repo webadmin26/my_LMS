@@ -1,7 +1,7 @@
 import { useState } from "react";
 
 import AddBook from "./add_book";
-import ZoomableImage from "../../components/zoomable_image"; // [TEST - ZOOM]
+import ZoomableImage from "../../components/zoomable_image";
 
 function SearchOpenLibrary({ onClose, onBookAdded }) {
   const [searchBy, setSearchBy] = useState("isbn");
@@ -74,42 +74,36 @@ const handleLoadMore = () => {
     /* Modal Background */
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
       {/* Main form */}
-      <div className="bg-[#E5E5E5] rounded-lg w-full max-w-7xl h-[90dvh] overflow-hidden flex flex-col">
-        {/* Header and title */}
-        <div className="flex justify-center text-white text-[15px] font-bold py-1.5 shrink-0 bg-[#AE5DCC]">
-          SEARCH OPEN LIBRARY
+      <div className="flex h-[90dvh] w-full max-w-6xl flex-col overflow-hidden rounded-lg bg-[#E5E5E5]">
+        {/* ===== HEADER AREA ===== */}
+        <div className="shrink-0 bg-[#AE5DCC] py-2 text-center text-[15px] font-bold tracking-wide text-white">
+          SEARCH BOOKS ONLINE
         </div>
 
-        {/* Search bar */}
+        {/* ===== SEARCH BAR AREA: [search by | search text | Search] in one bar ===== */}
         <form
           onSubmit={handleSearch}
-          className="mx-6 mt-6 flex shrink-0 flex-wrap items-center gap-x-6 gap-y-3"
+          className="shrink-0 px-6 pt-5 pb-4"
         >
-          <div className="flex items-center gap-2">
-            <label
-              htmlFor="ol-search-by"
-              className="text-sm font-semibold text-stone-600"
-            >
-              Search by:
+          <div className="flex flex-wrap items-stretch overflow-hidden rounded-lg border border-stone-300 bg-white shadow-sm focus-within:border-[#AE5DCC] focus-within:ring-2 focus-within:ring-[#AE5DCC]/20 sm:flex-nowrap">
+            {/* SEARCH BY AREA */}
+            <label htmlFor="ol-search-by" className="sr-only">
+              Search by
             </label>
             <select
               value={searchBy}
               onChange={(evnt) => setSearchBy(evnt.target.value)}
               id="ol-search-by"
-              className="cursor-pointer bg-white px-2 py-0.5 text-sm"
+              className="w-full cursor-pointer border-b border-stone-200 bg-stone-50 px-3 py-1.5 text-xs font-bold tracking-wide text-stone-600 focus:outline-none sm:w-auto sm:border-r sm:border-b-0"
             >
               <option value="isbn">ISBN</option>
               <option value="title">TITLE</option>
               <option value="author">AUTHOR</option>
             </select>
-          </div>
 
-          <div className="flex w-full items-center gap-2 sm:w-auto">
-            <label
-              htmlFor="search-text"
-              className="text-sm font-semibold text-stone-600"
-            >
-              Search books:
+            {/* SEARCH TEXT AREA */}
+            <label htmlFor="search-text" className="sr-only">
+              Search books
             </label>
             <input
               type="search"
@@ -117,161 +111,134 @@ const handleLoadMore = () => {
               onChange={(evnt) => setSearchText(evnt.target.value)}
               id="search-text"
               placeholder="Type or scan ISBN"
-              className="min-w-0 flex-1 sm:w-80 sm:flex-none border-0 border-b border-gray-500 bg-transparent px-2 py-0.5 text-sm transition-all focus:rounded focus:border focus:border-emerald-500 focus:bg-white focus:outline-none"
+              className="min-w-0 flex-1 bg-transparent px-4 py-1.5 text-sm text-stone-700 placeholder:text-stone-400 focus:outline-none"
             />
-          </div>
 
-          <button
-            type="submit"
-            disabled={searching}
-            className="cursor-pointer text-[13px] rounded-md bg-[#AE5DCC] px-4 py-0.5 font-bold text-white duration-150 hover:scale-105 active:scale-95"
-          >
-            {searching ? "Searching..." : "Search"}
-          </button>
+            {/* SEARCH BUTTON AREA */}
+            <button
+              type="submit"
+              disabled={searching}
+              className="cursor-pointer bg-[#AE5DCC] px-4 py-1.5 font-bold text-white transition-colors hover:bg-[#9A4DB8] disabled:cursor-not-allowed disabled:opacity-60"
+            >
+              {searching ? "Searching..." : "Search"}
+            </button>
+          </div>
         </form>
 
-        {/* Search Results */}
-        <h3 className="mt-6 self-start shrink-0 bg-[#3FB584] px-5 py-1 text-sm font-bold text-white">
-          SEARCH RESULTS
-        </h3>
+        {/* ===== SEARCH RESULTS AREA (scrolls inside) ===== */}
+        <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain border-t border-stone-200 px-6 py-4">
+          <h3 className="text-xs font-bold tracking-wide text-stone-500">
+            SEARCH RESULTS
+          </h3>
 
-        {/* Main table for Search Result */}
-        <div className="mt-6 mx-8 min-h-0 flex-1 overflow-auto ">
-          <table className="w-full min-w-300 table-fixed text-left">
-            <thead className="sticky top-0 z-10 bg-[#3FB584] text-white">
-              <tr>
-                <th scope="col" className="w-30 text-center px-2 py-1 text-sm font-normal">
-                  COVER
-                </th>
-                <th scope="col" className="px-4 py-1 text-sm font-normal">
-                  TITLE
-                </th>
-                <th scope="col" className="px-4 py-1 text-sm font-normal">
-                  AUTHOR
-                </th>
-                <th scope="col" className="px-4 py-1 text-sm font-normal">
-                  PUBLISHER
-                </th>
-                <th scope="col" className="px-4 py-1 text-sm font-normal">
-                  ISBN
-                </th>
-                <th scope="col" className="px-4 py-1 text-sm text-nowrap font-normal">
-                  PUBLICATION YEAR
-                </th>
-                <th scope="col" className="px-4 py-1 text-sm font-normal">
-                  NO. OF PAGES
-                </th>
-                <th scope="col" className="w-32 text-center px-2 py-1 text-sm font-normal">
-                  ADD
-                  <span className="sr-only">Add book</span>
-                </th>
-              </tr>
-            </thead>
+          {/* SEARCHING */}
+          {searching && (
+            <div role="status" className="py-12 text-center">
+              <p className="loader text-sm text-stone-500">
+                Searching Open Library...
+              </p>
+            </div>
+          )}
 
-            <tbody>
-              {/* SEARCHING */}
-              {searching && (
-                <tr>
-                  <td colSpan={8} role="status" className="px-4 py-6 text-center">
-                    <p className="loader text-sm text-stone-500">
-                      Searching Open Library...
+          {/* ERROR SEARCHING */}
+          {error && !searching && (
+            <p role="alert" className="mt-4 rounded-md border border-red-200 bg-red-50 px-4 py-3 text-center text-sm text-red-600">
+              {error}
+            </p>
+          )}
+
+          {/* NO SEARCH MATCH */}
+          {hasSearched && !searching && !error && results.length === 0 && (
+            <p className="py-12 text-center text-sm text-stone-500">
+              No Books found on Open Library. Try another search or use
+              Manual Add.
+            </p>
+          )}
+
+          {/* SEARCHED RESULT: one card per book (1 / 2 / 3 per row depending on the screen) */}
+          <ul className="mt-3 grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-3">
+            {!searching &&
+              results.map((book, index) => (
+                <li
+                  key={index}
+                  className="flex gap-4 rounded-lg border border-stone-200 bg-white p-3 shadow-sm transition-shadow hover:shadow-md"
+                >
+                  {/* COVER AREA */}
+                  <div className="shrink-0">
+                    {book.cover_url ? (
+                      <ZoomableImage
+                        src={book.cover_url}
+                        alt={`Cover of ${book.book_title}`}
+                        loading="lazy"
+                        className="h-28 w-20 rounded object-cover shadow-sm"
+                      />
+                    ) : (
+                      <div className="flex h-28 w-20 items-center justify-center rounded bg-stone-100 text-[10px] text-stone-400">
+                        No cover
+                      </div>
+                    )}
+                  </div>
+
+                  {/* BOOK INFO AREA */}
+                  <div className="flex min-w-0 flex-1 flex-col">
+                    {/* BOOK TITLE AREA */}
+                    <p className="line-clamp-2 text-sm font-bold uppercase text-stone-800 wrap-anywhere">
+                      {book.book_title}
                     </p>
-                  </td>
-                </tr>
-              )}
+                    {book.sub_title && (
+                      <p className="line-clamp-1 text-xs text-stone-500 wrap-anywhere">
+                        {book.sub_title}
+                      </p>
+                    )}
 
-              {/* ERROR SEARCHING */}
-              {error && !searching && (
-                <tr>
-                  <td colSpan={8} className="text-center">
-                    <p role="alert" className="mt-6 text-sm text-red-600">
-                      {error}
+                    {/* AUTHOR AREA */}
+                    <p className="mt-1 truncate text-xs text-stone-600">
+                      by <span className="font-semibold">{book.author ?? "—"}</span>
                     </p>
-                  </td>
-                </tr>
-              )}
 
-              {/* NO SEARCH MATCH */}
-              {hasSearched && !searching && !error && results.length === 0 && (
-                <tr>
-                  <td colSpan={8} className="px-4 py-6 text-center text-sm text-stone-500">
-                    No Books found on Open Library. Try another search or use
-                    Manual Add.
-                  </td>
-                </tr>
-              )}
+                    {/* PUBLISHER · YEAR · PAGES AREA */}
+                    <p className="mt-1 truncate text-xs text-stone-500">
+                      {book.publisher ?? "—"} · {book.publication_year ?? "—"} · {book.pages ?? "—"} pages
+                    </p>
 
-              {/* SEARCHED RESULT */}
-              {!searching &&
-                results.map((book, index) => (
-                  <tr
-                    key={index}
-                    className="border-b border-stone-400 text-sm text-stone-600 transition-colors hover:bg-emerald-100"
-                  >
-                    <td className="px-2 py-1 text-center">
-                      {book.cover_url ? (
-                        <ZoomableImage
-                          src={book.cover_url}
-                          alt={`Cover of ${book.book_title}`}
-                          loading="lazy"
-                          buttonClassName="mx-auto"
-                          className="h-30 w-22 object-cover"
-                        />
-                      ) : (
-                        "-"
-                      )}
-                    </td>
-                    <td className="px-4 py-1">
-                      <div className="font-semibold">{book.book_title}</div>
-                      {book.sub_title && (
-                        <div className="text-sm text-stone-500">
-                          {book.sub_title}
-                        </div>
-                      )}
-                    </td>
-                    <td className="px-4 py-1">{book.author ?? "—"}</td>
-                    <td className="px-4 py-1">{book.publisher ?? "—"}</td>
-                    <td className="px-4 py-1">
-                      <div>{book.isbn_10 ?? "—"}</div>
-                      <div>{book.isbn_13 ?? "—"}</div>
-                    </td>
-                    <td className="px-4 py-1">
-                      {book.publication_year ?? "—"}
-                    </td>
-                    <td className="px-4 py-1">{book.pages ?? "—"}</td>
+                    {/* ISBN AREA */}
+                    <div className="mt-1.5 flex flex-wrap gap-1 font-mono text-[11px] text-stone-600">
+                      <span className="rounded bg-stone-100 px-1.5 py-0.5">{book.isbn_10 ?? "—"}</span>
+                      <span className="rounded bg-stone-100 px-1.5 py-0.5">{book.isbn_13 ?? "—"}</span>
+                    </div>
 
-                    <td className="px-2 py-1 text-center">
+                    {/* ADD BOOK BUTTON AREA (bottom right of the card) */}
+                    <div className="mt-auto flex justify-end pt-2">
                       <button
                         type="button"
                         onClick={() => setAddBook(book)}
-                        className="cursor-pointer text-sm font-bold text-emerald-600 hover:underline"
+                        className="cursor-pointer rounded-full bg-[#3FB584] px-3 py-1 text-xs font-bold text-white transition-colors hover:bg-[#2E9B6E]"
                       >
-                        Add Book
+                        + Add Book
                       </button>
-                    </td>
-                  </tr>
-                ))}
-            </tbody>
-          </table>
-          
-          {/* LOAD MORE BUTTON */}
-                {moreBooks && !searching && (
-                  <div className="py-4 text-center">
-                    <button
-                    type="button"
-                    onClick={handleLoadMore}
-                    disabled={loadingBooks}
-                    className="cursor-pointer rounded-md bg-[#3FB584] px-4 py-1 text-[13px] font-bold text-white duration-150 hover:scale-105 active:scale-95 disabled:cursor-not-allowed disabled:opacity-60"
-                    >
-                      {loadingBooks ? "Loading..." : "Load more"}
-                    </button>
+                    </div>
                   </div>
-                )}
+                </li>
+              ))}
+          </ul>
 
+          {/* LOAD MORE BUTTON */}
+          {moreBooks && !searching && (
+            <div className="py-5 text-center">
+              <button
+              type="button"
+              onClick={handleLoadMore}
+              disabled={loadingBooks}
+              className="cursor-pointer rounded-full border border-stone-300 bg-white px-6 py-1.5 text-xs font-bold text-stone-600 shadow-sm transition-colors hover:border-[#3FB584] hover:text-[#2E9B6E] disabled:cursor-not-allowed disabled:opacity-60"
+              >
+                {loadingBooks ? "Loading..." : "Load more"}
+              </button>
+            </div>
+          )}
         </div>
 
         {/* CLOSE Button */}
-        <footer className="shrink-0 px-4 py-3 text-center">
+        <footer className="shrink-0 border-t border-stone-200 bg-white/60 px-4 py-3 text-center">
           <button
             type="button"
             onClick={onClose}
@@ -290,9 +257,6 @@ const handleLoadMore = () => {
         onSaved={() => onBookAdded()} // reload the book table (loadBooks in booklist_table)
         />
       )}
-
-      
-
 
     </div>
   );

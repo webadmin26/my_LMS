@@ -3,11 +3,11 @@ from pydantic import BaseModel, Field, ConfigDict
 # Book Lists for Book Management Page Table
 class BookListItem(BaseModel):
     barcode: str
-    book_id: int # which book this copy belongs to
+    book_id: int
     book_title: str
     author: str
-    isbn_10: str | None # [TEST - ISBN] None = book has no ISBN
-    isbn_13: str | None # [TEST - ISBN]
+    isbn_10: str | None # None = book has no ISBN
+    isbn_13: str | None
     status: str
 
 
@@ -33,6 +33,7 @@ class BookInfo(BaseModel):
     total_copies: int
     available: int
     borrowed: int
+    reserved: int
     barcode: str
     shelf_code: str | None
     status: str

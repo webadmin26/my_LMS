@@ -45,17 +45,17 @@ def book_lists(db: Session = Depends(get_db)):
     query = (
         select(
                book_copies_table.barcode,
-               book_copies_table.book_id, # which book this copy belongs to (for "one copy per book" in remove mode)
+               book_copies_table.book_id,
                books_table.book_title,
                books_table.author,
-               isbn_table.isbn_10, # [TEST - ISBN]
-               isbn_table.isbn_13, # [TEST - ISBN]
+               isbn_table.isbn_10,
+               isbn_table.isbn_13,
                book_copies_table.status,
         )
 
     # Itong code na ito ay para pagsamahin ang books at book_copies na table gamit ang foreign key
     .join(books_table, book_copies_table.book_id == books_table.id)
-    # [TEST - ISBN] outerjoin: a book with no ISBN still shows (isbn_10 / isbn_13 = None)
+    # outerjoin: a book with no ISBN still shows (isbn_10 / isbn_13 = None)
     .outerjoin(isbn_table, isbn_table.book_id == books_table.id)
 
     )
@@ -264,12 +264,13 @@ def book_info(barcode: str, db: Session = Depends(get_db)):
     book_id = book_row["id"]
 
 
-    # Query 2: Count the total available and borrowed status
+    # Query 2: Count the total available, borrowed and reserved status
     count_status = (
         select(
             func.count().label("total_copies"),
             func.count().filter(book_copies_table.status == "available").label("available"),
             func.count().filter(book_copies_table.status == "borrowed").label("borrowed"),
+            func.count().filter(book_copies_table.status == "reserved").label("reserved"),
         )
 
         .select_from(book_copies_table)

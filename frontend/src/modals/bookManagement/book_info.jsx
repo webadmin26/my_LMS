@@ -1,5 +1,24 @@
 import { useEffect, useState } from "react";
-import ZoomableImage from "../../components/zoomable_image"; // [TEST - ZOOM]
+import ZoomableImage from "../../components/zoomable_image";
+
+// Badge colors of each copy status (same colors everywhere in this modal)
+const STATUS_BADGE = {
+  available: "bg-emerald-100 text-emerald-700",
+  borrowed: "bg-amber-100 text-amber-700",
+  reserved: "bg-sky-100 text-sky-700",
+  lost: "bg-red-100 text-red-700",
+  damaged: "bg-red-100 text-red-700",
+};
+
+// Status badge (pill) used in the title area and in the copies list
+function StatusBadge({ status }) {
+  const color = STATUS_BADGE[status?.toLowerCase()] ?? "bg-stone-100 text-stone-600";
+  return (
+    <span className={`inline-block rounded-full px-2 py-0.5 text-xs font-bold capitalize ${color}`}>
+      {status ?? "—"}
+    </span>
+  );
+}
 
 function BookInfo({ onClose, libro }) {
   const [ bookDetails, setBookDetails ] = useState(null);
@@ -24,158 +43,208 @@ function BookInfo({ onClose, libro }) {
     ...copies.filter((copy) => copy.barcode === libro.barcode),
     ...copies.filter((copy) => copy.barcode !== libro.barcode),
   ];
-  
+
   //Full title: details from the backend, or the table row while loading
   const fullTitle = bookDetails?.book_title ?? libro.book_title;
 
+  // DETAILS groups: each group = one small card w/ its own label + value pairs
+  const detailGroups = [
+    {
+      title: "BOOK",
+      items: [
+        ["Book ID", bookDetails?.barcode ?? libro.barcode],
+        ["No. of Pages", bookDetails?.pages],
+      ],
+    },
+    {
+      title: "ISBN",
+      items: [
+        ["ISBN-10", bookDetails?.isbn_10],
+        ["ISBN-13", bookDetails?.isbn_13],
+      ],
+    },
+    {
+      title: "PUBLICATION",
+      items: [
+        ["Publisher", bookDetails?.publisher],
+        ["Publication Year", bookDetails?.publication_year],
+      ],
+    },
+    {
+      title: "CLASSIFICATION",
+      items: [
+        ["DDC Number", bookDetails?.ddc_number],
+        ["Author's Number", bookDetails?.author_number],
+        ["Subject Heading", bookDetails?.subject_heading],
+      ],
+    },
+  ];
+
+  // The 4 count boxes of the INVENTORY area
+  const counts = [
+    ["Total Copies", bookDetails?.total_copies, "text-stone-700"],
+    ["Available", bookDetails?.available, "text-emerald-600"],
+    ["Borrowed", bookDetails?.borrowed, "text-amber-600"],
+    ["Reserved", bookDetails?.reserved, "text-sky-600"],
+  ];
+
+  // Small grey section title (DETAILS, DESCRIPTION, INVENTORY, COPIES)
+  const sectionTitle = "text-xs font-bold tracking-wide text-stone-500";
+
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
-      <div className="flex flex-col w-full max-w-2xl h-[90dvh] overflow-hidden rounded-lg bg-stone-200"
+      <div className="flex flex-col w-full max-w-2xl h-[90dvh] overflow-hidden rounded-lg bg-stone-200 shadow-xl"
       role="dialog"
       aria-modal="true"
       aria-labelledby="book-info-title"
       >
         {/* HEADER (fixed) */}
         <div className="shrink-0 bg-[#AE5DCC] px-4 py-2 text-center text-white">
-          <h2
-          id="book-info-title"
-          className="font-bold">BOOK DETAILS</h2>
+          <p className="font-bold">BOOK DETAILS</p>
         </div>
 
         {/* BODY (scrollable) */}
-        <div className="min-h-0 flex-1 overflow-y-auto px-6 py-4 scrollbar-none [&::-webkit-scrollbar]:hidden">
+        <div className="min-h-0 flex-1 space-y-5 overflow-y-auto px-6 py-5 scrollbar-none [&::-webkit-scrollbar]:hidden">
 
           {/* Error message */}
           {error && (
-            <p role="alert" className="mb-4 text-center text-sm text-red-600">{error}</p>
+            <p role="alert" className="text-center text-sm text-red-600">{error}</p>
           )}
 
-          {/* COVER + BOOK DETAILS */}
-          <div className="grid gap-10 sm:grid-cols-[210px_minmax(0,1fr)]">
+          {/* ===== COVER + TITLE AREA ===== */}
+          <div className="flex flex-col items-center gap-5 sm:flex-row sm:items-start">
+            {/* COVER AREA */}
             {bookDetails?.book_cover_image ? (
               <ZoomableImage
                 src={bookDetails.book_cover_image}
                 alt={`Cover of ${bookDetails.book_title}`}
-                buttonClassName="mx-auto"
-                className="h-auto w-60 object-contain"
+                buttonClassName="shrink-0"
+                className="h-auto w-36 rounded object-contain shadow-md"
               />
             ) : (
-              <div className="mx-auto flex h-65 w-50 items-center justify-center border border-stone-400 bg-stone-100 text-sm text-stone-500">
+              <div className="flex h-52 w-36 shrink-0 items-center justify-center rounded border border-stone-400 bg-stone-100 text-sm text-stone-500">
                 Book Cover
               </div>
             )}
 
-            <div className="flex flex-col gap-4 text-sm">
-              <dl className="grid grid-cols-[150px_minmax(0,1fr)] gap-x-3 gap-y-2">
-                <dt>Book ID</dt>
-                <dd>{bookDetails?.barcode ?? "—"}</dd>
-                <dt>Title</dt>
-                                <dd>
-                  <span className="font-semibold">{fullTitle.split(": ")[0]}</span>
-                  {fullTitle.includes(": ") && (
-                    <span className="block font-medium">
-                      {fullTitle.split(": ").slice(1).join(": ")}
-                    </span>
-                  )}
-                </dd>
-                <dt>Author</dt>
-                <dd>{bookDetails?.author ?? libro.author}</dd>
-              </dl>
+            {/* TITLE AREA: main title, subtitle, author, category, shelf + status */}
+            <div className="min-w-0 text-center sm:text-left">
+              <h2 id="book-info-title" className="text-xl font-bold uppercase text-stone-800 wrap-anywhere">
+                {fullTitle.split(": ")[0]}
+              </h2>
+              {fullTitle.includes(": ") && (
+                <p className="mt-0.5 text-sm font-medium text-stone-500 wrap-anywhere">
+                  {fullTitle.split(": ").slice(1).join(": ")}
+                </p>
+              )}
+              <p className="mt-2 text-sm text-stone-600">
+                by <span className="font-semibold text-stone-700">{bookDetails?.author ?? libro.author}</span>
+              </p>
 
-              <dl className="grid grid-cols-[150px_minmax(0,1fr)] gap-x-3 gap-y-1">
-                <dt>ISBN</dt>
-                <dd>
-                  <div>ISBN-10: {bookDetails?.isbn_10 ?? "—"}</div>
-                  <div>ISBN-13: {bookDetails?.isbn_13 ?? "—"}</div>
-                </dd>
-                <dt>Category</dt>
-                <dd>{bookDetails?.category ?? "—"}</dd>
-                <dt>Publisher</dt>
-                <dd>{bookDetails?.publisher ?? "—"}</dd>
-                <dt>Publication Year</dt>
-                <dd>{bookDetails?.publication_year ?? "—"}</dd>
-              </dl>
+              {/* CATEGORY AREA */}
+              <div className="mt-3 flex flex-wrap justify-center gap-2 sm:justify-start">
+                {bookDetails?.category && (
+                  <span className="rounded-full bg-[#AE5DCC]/15 px-2.5 py-0.5 text-xs font-semibold text-[#8A3FAA]">
+                    {bookDetails.category}
+                  </span>
+                )}
+              </div>
 
-              <dl className="grid grid-cols-[150px_minmax(0,1fr)] gap-x-3">
-                <dt>No. of Pages</dt>
-                <dd>{bookDetails?.pages ?? "—"}</dd>
-              </dl>
-
-              <dl className="grid grid-cols-[150px_minmax(0,1fr)] gap-x-3">
-                <dt>DDC Number</dt>
-                <dd>{bookDetails?.ddc_number ?? "—"}</dd>
-                <dt>Author's Number</dt>
-                <dd>{bookDetails?.author_number ?? "—"}</dd>
-                <dt>Subject Heading</dt>
-                <dd>{bookDetails?.subject_heading ?? "—"}</dd>
-              </dl>
+              {/* THIS COPY AREA: shelf location + status of the clicked copy */}
+              <p className="mt-3 flex flex-wrap items-center justify-center gap-2 text-sm text-stone-600 sm:justify-start">
+                <span>
+                  Shelf: <span className="font-semibold text-stone-700">{bookDetails?.shelf_code ?? "—"}</span>
+                </span>
+                <span aria-hidden="true">·</span>
+                <StatusBadge status={bookDetails?.status ?? libro.status} />
+              </p>
             </div>
           </div>
 
-          {/* DESCRIPTION */}
-          <h3 className="mt-6 text-sm">BOOK DESCRIPTION</h3>
-          <p className="mt-3 text-sm text-justify">
-            {bookDetails?.description ?? "—"}
-          </p>
+          {/* ===== DETAILS AREA ===== */}
+          {/* 4 group cards: BOOK, ISBN, PUBLICATION, CLASSIFICATION (2 per row on wider screens) */}
+          <section>
+            <h3 className={sectionTitle}>DETAILS</h3>
+            <div className="mt-2 grid grid-cols-1 gap-2 sm:grid-cols-2">
+              {detailGroups.map((group) => (
+                <div key={group.title} className="rounded-md bg-white/70 p-3">
+                  {/* GROUP TITLE AREA */}
+                  <h4 className="text-[11px] font-bold tracking-wide text-[#8A3FAA]">{group.title}</h4>
 
-          {/* INVENTORY */}
-          <h3 className="mt-6 bg-[#3FB584] py-0.5 text-center font-bold text-white">
-            INVENTORY
-          </h3>
+                  {/* LABEL + VALUE AREA */}
+                  <dl className="mt-1.5 grid grid-cols-[120px_minmax(0,1fr)] gap-x-3 gap-y-1 text-sm">
+                    {group.items.map(([label, value]) => (
+                      <div key={label} className="contents">
+                        <dt className="text-stone-500">{label}</dt>
+                        <dd className="font-medium text-stone-700 wrap-anywhere">{value ?? "—"}</dd>
+                      </div>
+                    ))}
+                  </dl>
+                </div>
+              ))}
+            </div>
+          </section>
 
-          {/* Two columns: counts on the left, copy info on the right (stacked on small screens) */}
-          <div className="mt-2 grid gap-x-6 gap-y-1 text-sm sm:grid-cols-2">
-            <dl className="grid grid-cols-[130px_minmax(0,1fr)] gap-x-3">
-              <dt>Total Copies</dt>
-              <dd>{bookDetails?.total_copies ?? "—"}</dd>
-              <dt>Available</dt>
-              <dd>{bookDetails?.available ?? "—"}</dd>
-              <dt>Borrowed</dt>
-              <dd>{bookDetails?.borrowed ?? "—"}</dd>
-            </dl>
+          {/* ===== DESCRIPTION AREA ===== */}
+          <section>
+            <h3 className={sectionTitle}>BOOK DESCRIPTION</h3>
+            <p className="mt-2 text-sm leading-relaxed text-stone-700 text-justify">
+              {bookDetails?.description ?? "—"}
+            </p>
+          </section>
 
-            <dl className="grid grid-cols-[130px_minmax(0,1fr)] gap-x-3 content-start">
-              <dt>Shelf Location</dt>
-              <dd>{bookDetails?.shelf_code ?? "—"}</dd>
-              <dt>Status</dt>
-              <dd className="capitalize">{bookDetails?.status ?? libro.status}</dd>
-            </dl>
-          </div>
+          {/* ===== INVENTORY AREA: 4 count boxes ===== */}
+          <section>
+            <h3 className={sectionTitle}>INVENTORY</h3>
+            <div className="mt-2 grid grid-cols-2 gap-2 sm:grid-cols-4">
+              {counts.map(([label, value, color]) => (
+                <div key={label} className="rounded-md bg-white/70 px-3 py-2 text-center">
+                  <p className={`text-xl font-bold ${color}`}>{value ?? "—"}</p>
+                  <p className="text-xs text-stone-500">{label}</p>
+                </div>
+              ))}
+            </div>
+          </section>
 
-          {/* COPIES */}
-          <h3 className="mt-2 bg-[#3FB584] py-0.5 text-center font-bold text-white">
-            COPIES
-          </h3>
-
-          {/* Copies list scrolls on its own; its header stays visible */}
-          <div className="max-h-48 overflow-y-auto">
-            <table className="w-full table-fixed text-left text-sm">
-              <thead>
-                <tr>
-                  <th scope="col" className="sticky top-0 px-4 bg-stone-200 py-2 font-normal">BARCODE</th>
-                  <th scope="col" className="sticky top-0 px-4 bg-stone-200 py-2 font-normal">SHELF LOCATION</th>
-                  <th scope="col" className="sticky top-0 px-4 bg-stone-200 py-2 font-normal">STATUS</th>
-                </tr>
-              </thead>
-              <tbody>
-                {/* One row per copy of this title; the clicked copy is first and bold */}
-                {sortedCopies.map((copy) => (
-                  <tr
-                    key={copy.barcode}
-                    className={copy.barcode === libro.barcode ? "font-semibold" : ""}
-                  >
-                    <td className="px-4 py-1">{copy.barcode}</td>
-                    <td className="px-4 py-1">{copy.shelf_code ?? "—"}</td>
-                    <td className="px-4 py-1 capitalize">{copy.status}</td>
+          {/* ===== COPIES AREA (list scrolls on its own; its header stays visible) ===== */}
+          <section>
+            <h3 className={sectionTitle}>COPIES</h3>
+            <div className="mt-2 max-h-48 overflow-y-auto rounded-md bg-white/70">
+              <table className="w-full table-fixed text-left text-sm">
+                <thead>
+                  <tr className="text-xs text-stone-500">
+                    <th scope="col" className="sticky top-0 bg-stone-100 px-4 py-2 font-semibold">BOOK ID</th>
+                    <th scope="col" className="sticky top-0 bg-stone-100 px-4 py-2 font-semibold">SHELF LOCATION</th>
+                    <th scope="col" className="sticky top-0 bg-stone-100 px-4 py-2 font-semibold">STATUS</th>
                   </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+                </thead>
+                <tbody>
+                  {/* One row per copy of this title; the clicked copy is first and highlighted */}
+                  {sortedCopies.map((copy) => (
+                    <tr
+                      key={copy.barcode}
+                      className={`border-t border-stone-200 ${
+                        copy.barcode === libro.barcode ? "bg-[#AE5DCC]/10 font-semibold" : ""
+                      }`}
+                    >
+                      <td className="px-4 py-1.5 font-mono text-stone-700">
+                        {copy.barcode}
+                        {copy.barcode === libro.barcode && (
+                          <span className="ml-2 font-sans text-xs font-normal text-[#8A3FAA]">(this copy)</span>
+                        )}
+                      </td>
+                      <td className="px-4 py-1.5 text-stone-700">{copy.shelf_code ?? "—"}</td>
+                      <td className="px-4 py-1.5"><StatusBadge status={copy.status} /></td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </section>
         </div>
 
         {/* FOOTER (fixed) */}
-        <footer className="shrink-0 px-4 py-3 text-center">
+        <footer className="shrink-0 border-t border-stone-300 px-4 py-3 text-center">
           {/* Loading message (bottom of the modal, always visible) */}
           {!bookDetails && !error && (
             <div className="mb-5">

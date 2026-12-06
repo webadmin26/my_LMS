@@ -24,7 +24,7 @@ function AddOption( {onClose, onConfirm} ) {
                 onChange={(e) => setPickedOption(e.target.value)}
                 className="size-4 cursor-pointer accent-emerald-600"
               />
-              Add from Open Library
+              Add book from the internet
             </label>
 
             {/* RADIO BUTTON 2 */}
@@ -49,7 +49,7 @@ function AddOption( {onClose, onConfirm} ) {
             <button
             type="button"
             onClick={onClose}
-            className="cursor-pointer text-sm font-bold text-stone-600 hover:underline"
+            className="cursor-pointer font-bold text-stone-600 hover:underline"
             >
                 CANCEL
             </button>
@@ -58,7 +58,7 @@ function AddOption( {onClose, onConfirm} ) {
             type="button"
             disabled={pickedOption === ""}
             onClick={() => onConfirm(pickedOption)}
-            className="cursor-pointer text-sm font-bold text-emerald-600 hover:underline disabled:cursor-not-allowed disabled:opacity-40 disabled:no-underline"
+            className="cursor-pointer font-bold text-emerald-600 hover:underline disabled:cursor-not-allowed disabled:opacity-40 disabled:no-underline"
             >
                 CONFIRM
             </button>

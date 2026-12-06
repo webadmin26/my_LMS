@@ -1,26 +1,24 @@
 from pydantic import BaseModel, Field
 
-# ===== REQUESTS (what React sends) =====
+# ===== REACT REQUEST ======
 
-# REMOVE button, "Remove selected copies only": the checked Book IDs
+# Remove Selected Copies Only
 class CopiesDelete(BaseModel):
-    barcodes: list[str] = Field(min_length=1) # at least 1 barcode
+    barcodes: list[str] = Field(min_length=1)
 
-
-# REMOVE button, "Remove books from library": the ids of the books to remove
+# Remove books and its copies from library 
 class BooksDelete(BaseModel):
-    book_ids: list[int] = Field(min_length=1) # at least 1 book id
+    book_ids: list[int] = Field(min_length=1)
 
 
-# ===== REPLIES (what the backend sends back) =====
+# ===== BACKEND REPLY =====
 
-# After deleting copies (single Delete or REMOVE)
+# After deleting copies
 class CopiesDeleted(BaseModel):
-    deleted_barcodes: list[str]  # the copies that were deleted
-    books_removed: int           # books that lost ALL their copies, so they were removed too
-
-
+    deleted_barcodes: list[str]  # The books ids that were removed
+    books_removed: int      # no. of books that lost All copies and were removed too
+    
 # After deleting whole books
 class BooksDeleted(BaseModel):
-    books_removed: int   # number of books deleted
-    copies_removed: int  # number of copies deleted with them
+    books_removed: int     # no. of books removed
+    copies_removed: int     # no. of copies removed

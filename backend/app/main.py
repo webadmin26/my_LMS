@@ -21,7 +21,6 @@ app.include_router(book_router)
 app.include_router(shelves_router)
 app.include_router(open_library_search_router)
 app.include_router(deletion_router)
-
 # frontend connection
 app.add_middleware(
     CORSMiddleware,

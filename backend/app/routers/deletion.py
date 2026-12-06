@@ -1,126 +1,121 @@
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy import select, delete
 from sqlalchemy.orm import Session
-from sqlalchemy.exc import IntegrityError # an error PostgreSQL raises (e.g. another table still uses the row)
+from sqlalchemy.exc import IntegrityError
 
 from app.database import get_db
 from app.models.book_management import books_table, book_copies_table, isbn_table
 from app.schemas.deletion import CopiesDelete, BooksDelete, CopiesDeleted, BooksDeleted
 
-# Same /books prefix as book_management.py, only the delete endpoints live here
-router = APIRouter(prefix="/books", tags=["Book Deletion"])
+router = APIRouter(prefix="/books", tags=["Deletion"])
 
-# Statuses that block a delete: someone has the copy or is waiting for it
-# Free to delete: available, lost, damaged
+# Copies w/ these statuses can't be deleted
 BLOCKED_STATUSES = {"borrowed", "reserved"}
 
+# ===== HELPER =====
 
-# ===== HELPERS (used by the endpoints below, not called by React) =====
-
-# Stop with 409 if any of these copies is borrowed / reserved (nothing is deleted)
+# Stops the deletion (409) if one of the copies is "borrowed" or "reserved"
 def check_not_blocked(copies):
-    blocked = [copy.barcode for copy in copies if (copy.status or "").lower() in BLOCKED_STATUSES]
+    blocked = [copy.barcode for copy in copies if copy.status.lower() in BLOCKED_STATUSES]
     if blocked:
         raise HTTPException(
             status_code=409,
-            detail=f"Can't delete: {', '.join(blocked)} {'is' if len(blocked) == 1 else 'are'} borrowed or reserved. Nothing was deleted.",
+            detail=f"Can't delete borrowed or reserved copies {', '.join(blocked)}",
         )
-
-
-# Delete books with their ISBN rows and ALL their copies (children first, then the book)
-def remove_books(db: Session, book_ids: list[int]):
+        
+# Removes whole books: copies first > ISBN > book (child rows before the parent)
+def remove_books(db: Session, book_ids):
     db.execute(delete(book_copies_table).where(book_copies_table.book_id.in_(book_ids)))
     db.execute(delete(isbn_table).where(isbn_table.book_id.in_(book_ids)))
     db.execute(delete(books_table).where(books_table.id.in_(book_ids)))
 
-
-# Delete the given copies; a book left with 0 copies is removed too (no "ghost" book whose ISBN blocks re-adding)
-# Returns how many books were removed
-def remove_copies(db: Session, copies) -> int:
-    affected_book_ids = {copy.book_id for copy in copies}
-
-    db.execute(delete(book_copies_table).where(book_copies_table.id.in_([copy.id for copy in copies])))
-    db.flush() # send the delete to PostgreSQL (not saved yet) so the count below sees it
-
-    # Which of those books have no copies left?
-    books_with_copies = set(
-        db.execute(
-            select(book_copies_table.book_id).where(book_copies_table.book_id.in_(affected_book_ids))
-        ).scalars().all()
-    )
-    empty_book_ids = list(affected_book_ids - books_with_copies)
-
-    if empty_book_ids:
-        remove_books(db, empty_book_ids)
-    return len(empty_book_ids)
-
-
-# Save everything at once, or nothing if PostgreSQL refuses
+# Saves everything at once, or nothing if the db refuses (row still used somewhere else)
 def commit_or_409(db: Session):
     try:
         db.commit()
     except IntegrityError:
         db.rollback()
-        raise HTTPException(status_code=409, detail="Other records still use these books, so they can't be deleted.")
-
-
-# ===== ENDPOINTS =====
-
-# REMOVE button → "Remove selected copies only"
-# FLOW: React = POST > /books/copies/delete {"barcodes": [...]} > find copies > check status > delete > empty books removed > commit once
+        raise HTTPException(
+            status_code=409,
+            detail="This book is still used by other records, so it can't be deleted.",
+        )
+        
+# ===== REMOVE SELECTED COPIES ONLY =====
 @router.post("/copies/delete", response_model=CopiesDeleted)
-def delete_copies(request: CopiesDelete, db: Session = Depends(get_db)):
-
-    # STEP 1: Find the copies (same barcode twice = once)
-    barcodes = list(dict.fromkeys(request.barcodes))
-    copies = db.execute(select(book_copies_table).where(book_copies_table.barcode.in_(barcodes))).scalars().all()
-
-    # STEP 2: Every barcode must exist
+def delete_copies(payload: CopiesDelete, db: Session = Depends(get_db)): 
+    barcodes = list(set(payload.barcodes)) # removes duplicate Book IDs
+    
+    # Loads the copies (with_for_update = locks them so no one borrows them while deleting)
+    copies = db.execute(
+        select(book_copies_table)
+        .where(book_copies_table.barcode.in_(barcodes))
+        .with_for_update()
+    ).scalars().all()
+    
+    # 404 if a Book ID doesn't exist
     found = {copy.barcode for copy in copies}
-    missing = [code for code in barcodes if code not in found]
+    missing = [barcode for barcode in barcodes if barcode not in found]
     if missing:
-        raise HTTPException(status_code=404, detail=f"Book copy not found: {', '.join(missing)}")
-
-    # STEP 3: None may be borrowed / reserved (all or nothing)
+        raise HTTPException(status_code=404, detail=f"Book ID not found: {', '.join(missing)}")
+    
+    # 409 if one is borrowed/reserved (the backend checks again, React hiding a button is not security)
     check_not_blocked(copies)
-
-    # STEP 4: Delete + remove books left with 0 copies, then save once
-    books_removed = remove_copies(db, copies)
+    
+    # Delete the copies
+    book_ids = {copy.book_id for copy in copies}
+    db.execute(delete(book_copies_table).where(book_copies_table.barcode.in_(barcodes)))
+    
+    # Check the books for left copies, books with copies will kept
+    still_have_copies = set(
+        db.execute(
+            select(book_copies_table.book_id).where(book_copies_table.book_id.in_(book_ids))
+        ).scalars().all()
+    )
+    
+    # Check the books that has no copies and kept them in a list for deletion
+    empty_books = [book_id for book_id in book_ids if book_id not in still_have_copies]
+    if empty_books:
+        remove_books(db, empty_books)
+        
+    # Return value for the deleted books (use for the pop up form)    
     commit_or_409(db)
+    return {"deleted_barcodes": barcodes, "books_removed": len(empty_books)}
 
-    return {"deleted_barcodes": barcodes, "books_removed": books_removed}
-
-
-# REMOVE button → "Remove books from library"
-# FLOW: React = POST > /books/delete {"book_ids": [...]} > find books > check EVERY copy > delete copies + ISBN + books > commit once
+# ===== REMOVE BOOKS FROM LIBRARY =====
 @router.post("/delete", response_model=BooksDeleted)
-def delete_books(request: BooksDelete, db: Session = Depends(get_db)):
-
-    # STEP 1: Find the books (same id twice = once)
-    book_ids = list(dict.fromkeys(request.book_ids))
+def delete_books(payload: BooksDelete, db: Session = Depends(get_db)):
+    book_ids = list(set(payload.book_ids))  # removes duplicate book ids
+    
+    # 404 if a book doesn't exist
     found = set(db.execute(select(books_table.id).where(books_table.id.in_(book_ids))).scalars().all())
     missing = [str(book_id) for book_id in book_ids if book_id not in found]
     if missing:
         raise HTTPException(status_code=404, detail=f"Book not found: {', '.join(missing)}")
-
-    # STEP 2: Every copy of every book must be free
-    copies = db.execute(select(book_copies_table).where(book_copies_table.book_id.in_(book_ids))).scalars().all()
+    
+    # Loads All copies of those books (locked while deleting)
+    copies = db.execute(
+        select(book_copies_table)
+        .where(book_copies_table.book_id.in_(book_ids))
+        .with_for_update()
+    ).scalars().all()
+    
+    
+    # 409 if one copy is borrowed/reserved
     check_not_blocked(copies)
-
-    # STEP 3: Delete copies + ISBN + books, then save once
+    
     remove_books(db, book_ids)
     commit_or_409(db)
-
     return {"books_removed": len(book_ids), "copies_removed": len(copies)}
 
+# ===== SINGLE DELETE (book_deletion.jsx) =====
+# Reuses the bulk endpoints w/ a list of 1
 
-# Row "Delete" → "Delete this copy only"
+# Delete this copy only
 @router.delete("/copies/{barcode}", response_model=CopiesDeleted)
-def delete_copy(barcode: str, db: Session = Depends(get_db)):
+def delete_one_copy(barcode: str, db: Session = Depends(get_db)):
     return delete_copies(CopiesDelete(barcodes=[barcode]), db)
 
-
-# Row "Delete" → "Remove book from library"
+# Remove the book from library
 @router.delete("/{book_id}", response_model=BooksDeleted)
-def delete_book(book_id: int, db: Session = Depends(get_db)):
+def delete_one_book(book_id: int, db: Session = Depends(get_db)):
     return delete_books(BooksDelete(book_ids=[book_id]), db)

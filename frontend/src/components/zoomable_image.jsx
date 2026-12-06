@@ -1,4 +1,4 @@
-// [TEST - ZOOM] Click an image → it opens big on top of the page/modal. Click anywhere, CLOSE, or Esc → closes.
+// Click an image → it opens big on top of the page/modal. Click anywhere, CLOSE, or Esc → closes.
 import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 

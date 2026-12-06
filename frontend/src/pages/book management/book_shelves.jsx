@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import ShelfAssign from "../../modals/bookManagement/shelf_assign";
 import ShelfView from "../../modals/bookManagement/shelf_view";
 
-function BookShelves({ onStartAssign, assignMode }) {
+function BookShelves({ onStartAssign, onCancelAssign, assignMode }) {
   const [shelves, setShelves] = useState([]);
   const [error, setError] = useState(null);
   const [selectedShelf, setSelectedShelf] = useState(null);
@@ -112,6 +112,20 @@ useEffect(() => {
             </>
           )}
 
+          {/* CANCEL (assign mode only, left of the search box): leaves assign mode and goes back to the normal shelves page */}
+          {assignMode && (
+            <button
+              type="button"
+              onClick={() => {
+                onCancelAssign();
+                setSelectedShelf(null);
+              }}
+              className="cursor-pointer rounded-full bg-[#3FB584] px-3 py-0.5 text-xs font-bold text-white flex items-center justify-center duration-150 hover:scale-105 active:scale-95"
+            >
+              CANCEL
+            </button>
+          )}
+
           <div>
           <label htmlFor="search-shelf" className="ml-2 text-sm">
             Search Shelf:
@@ -120,7 +134,7 @@ useEffect(() => {
             id="search-shelf"
             type="search"
             placeholder="Shelf code..."
-            className="w-48 border-0 border-b border-gray-500 text-sm transition-all focus:rounded focus:border focus:border-emerald-500 focus:outline-none px-2 py-0.5"
+            className="w-64 border-0 border-b border-gray-500 text-sm transition-all focus:rounded focus:border focus:border-emerald-500 focus:outline-none px-2 py-0.5"
           />
           </div>
         </div>

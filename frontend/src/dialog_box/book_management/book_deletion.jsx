@@ -6,17 +6,21 @@ function BookDeletion({book, onClose, onDeleted}) {
     const [dialogBox, setDialogBox] = useState("option");
     const [bookDetails, setBookDetails] = useState(null);
     const [checking, setChecking] = useState(false);
-    const [deleting, setDeleting] = useState(false);
     const [error, setError] = useState(null);
+    const [deleting, setDeleting] = useState(false);
 
     // Shared look of the 2 option cards: green tint + border when picked (has-checked = the radio inside is checked)
     const optionCard =
         "flex cursor-pointer items-start gap-3 rounded-md border border-transparent px-3 py-2.5 transition-colors hover:bg-white/60 has-checked:border-emerald-200 has-checked:bg-emerald-50";
 
+    // ===== CONFIRM BUTTON =====
+    // Checks the copy/book first before showing the next popup
     const handleConfirm = () => {
+        // Shows "CHECKING..." on the CONFIRM button and clears the old error
         setChecking(true);
         setError(null);
 
+        // Loads the details of the book and all its copies from the db
         fetch(`/books/${encodeURIComponent(book.barcode)}`)
         .then((response) => {
             if (!response.ok) {
@@ -25,171 +29,142 @@ function BookDeletion({book, onClose, onDeleted}) {
             return response.json();
         })
         .then((data) => {
+            // Saves the book details (used by the next popups)
             setBookDetails(data);
 
+            // Copies to check: only the clicked copy (copy option) or all copies of the book (book option)
             const copiesToCheck =
             deleteOption === "copy"
             ? data.copies.filter((copy) => copy.barcode === book.barcode)
             : data.copies
 
+            // Block deletion if one of the copies has a status "borrowed" or "reserved"
             const isBlocked = copiesToCheck.some((copy) =>
             BLOCKED_STATUSES.includes(copy.status.toLowerCase())
             );
-            setDialogBox(isBlocked ? "dialogBox_4" : "dialogBox_3");
+
+            // DELETION BLOCKED popup if blocked, DELETION CONFIRMATION popup if free
+            setDialogBox(isBlocked ? "deletionBlock" : "deletionConfirm");
         })
+        // Shows the error above the buttons if loading fails
+        // Brings back the CONFIRM button after loading (success or error)
         .catch((error) => setError(error.message))
         .finally(() => setChecking(false));
     }
 
-    // Copy option on a book that has only 1 copy → delete the whole book instead (no book left with 0 copies)
-    const isLastCopy = deleteOption === "copy" && bookDetails?.total_copies === 1;
+    // No. of copies the book has (0 until the book details are loaded)
+    const totalCopies = bookDetails ? bookDetails.copies.length : 0;
+
+    // Last copy w/ "delete this copy only" = removes the whole book (no book w/ 0 copies)
+    const isLastCopy = deleteOption === "copy" && totalCopies === 1;
     const deletesWholeBook = deleteOption === "book" || isLastCopy;
 
-    // DELETE button in popup 3: one copy → DELETE /books/copies/{barcode}, whole book → DELETE /books/{id}
+    // ===== REMOVE BUTTON =====
+    // Deletes the copy or the whole book in the db
     const handleDelete = () => {
+        // Shows "REMOVING..." on the REMOVE button and clears the old error
         setDeleting(true);
         setError(null);
 
+        // Whole book = DELETE /books/{id}, one copy = DELETE /books/copies/{barcode}
         const url = deletesWholeBook
-            ? `/books/${bookDetails.id}`
-            : `/books/copies/${encodeURIComponent(book.barcode)}`;
+        ? `/books/${bookDetails.id}`
+        : `/books/copies/${encodeURIComponent(book.barcode)}`;
 
         fetch(url, { method: "DELETE" })
-            .then(async (response) => {
-                const data = await response.json().catch(() => ({}));
+        .then((response) =>
+            response.json().then((data) => {
+                // Shows the backend message (e.g. 409 borrowed) inside the popup
                 if (!response.ok) {
-                    // 404 not found, 409 borrowed/reserved: show the backend's message
-                    throw new Error(typeof data.detail === "string" ? data.detail : "Failed to delete. Please try again.");
+                    throw new Error(typeof data.detail === "string" ? data.detail : "Failed to delete");
                 }
                 return data;
             })
-            .then(() => {
-                setDialogBox("dialogBox_2"); // show the success popup
-                onDeleted();                 // tell the table to reload
-            })
-            .catch((error) => setError(error.message))
-            .finally(() => setDeleting(false));
-    };
-
-    // Main title only (the part before ": ")
-    const mainTitle = (title) => title.split(": ")[0];
-
-    // ===== POPUP 2: DELETED =====
-    if (dialogBox === "dialogBox_2") {
-        return (
-            <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
-                <div
-                    role="dialog"
-                    aria-modal="true"
-                    aria-labelledby="deleted-title"
-                    className="w-full max-w-md rounded-lg bg-[#E5E5E5] px-6 pt-5 pb-4 text-center shadow-xl"
-                >
-                    {/* Green check */}
-                    <div
-                        aria-hidden="true"
-                        className="mx-auto flex size-12 items-center justify-center rounded-full bg-emerald-100 text-2xl font-bold text-emerald-600"
-                    >
-                        ✓
-                    </div>
-
-                    <h2 id="deleted-title" className="mt-3 text-lg font-semibold text-emerald-600">
-                        {deletesWholeBook ? "Book removed" : "Copy deleted"}
-                    </h2>
-
-                    <p className="mt-2 text-sm text-stone-600">
-                        {deletesWholeBook ? (
-                            <>
-                                <span className="font-bold uppercase text-stone-700">{mainTitle(bookDetails.book_title)}</span>
-                                {" "}and its {bookDetails.total_copies} {bookDetails.total_copies === 1 ? "copy were" : "copies were"} removed from the library.
-                            </>
-                        ) : (
-                            <>
-                                Book ID <span className="font-bold">{book.barcode}</span> was removed.{" "}
-                                <span className="font-bold uppercase text-stone-700">{mainTitle(bookDetails.book_title)}</span>
-                                {" "}now has {bookDetails.total_copies - 1} {bookDetails.total_copies - 1 === 1 ? "copy" : "copies"}.
-                            </>
-                        )}
-                    </p>
-
-                    <footer className="mt-4 flex justify-center">
-                        <button
-                            type="button"
-                            onClick={onClose}
-                            autoFocus
-                            className="cursor-pointer text-sm font-bold text-emerald-600 hover:underline"
-                        >
-                            OK
-                        </button>
-                    </footer>
-                </div>
-            </div>
-        );
+        )
+        .then(() => {
+            // DELETION DONE popup + refreshes the book table
+            setDialogBox("deletionDone");
+            onDeleted();
+        })
+        // Shows the error inside the popup if deleting fails
+        // Brings back the REMOVE button after deleting (success or error)
+        .catch((error) => setError(error.message))
+        .finally(() => setDeleting(false));
     }
 
-    // ===== POPUP 4: CAN'T DELETE YET =====
-    if (dialogBox === "dialogBox_4") {
-        // Count the copies per status (free = available, lost, damaged)
-        const countStatus = (status) =>
-            bookDetails.copies.filter((copy) => copy.status.toLowerCase() === status).length;
-        const borrowedCount = countStatus("borrowed");
-        const reservedCount = countStatus("reserved");
-        const freeCount = bookDetails.copies.length - borrowedCount - reservedCount;
-
-        // This copy's status, from the freshly loaded data
-        const thisCopy = bookDetails.copies.find((copy) => copy.barcode === book.barcode);
+    // ===== DELETION BLOCKED =====
+    // Shows when the copy or the book has a copy w/ statuses "borrowed" & "reserved"
+    if (dialogBox === "deletionBlock") {
+        // Blocked copies: only the clicked copy (copy option) or every blocked copy of the book (book option)
+        const blockedCopies = bookDetails.copies.filter(
+            (copy) =>
+                BLOCKED_STATUSES.includes(copy.status.toLowerCase()) &&
+                (deleteOption === "book" || copy.barcode === book.barcode)
+        );
 
         return (
+            // Dark overlay behind the popup
             <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
+                {/* Popup card: max 90% of the screen height, the list scrolls inside */}
                 <div
-                    role="dialog"
+                    role="alertdialog"
                     aria-modal="true"
-                    aria-labelledby="cant-delete-title"
-                    className="w-full max-w-md rounded-lg bg-[#E5E5E5] px-6 pt-5 pb-4 shadow-xl"
+                    aria-labelledby="delete-blocked-title"
+                    className="flex max-h-[90dvh] w-full max-w-md flex-col rounded-lg bg-[#E5E5E5] px-6 pt-5 pb-4 shadow-xl"
                 >
-                    {/* Title: amber = blocked (not an error, just "not yet") */}
-                    <h2 id="cant-delete-title" className="flex items-center gap-2 text-lg font-semibold text-amber-600">
-                        <span aria-hidden="true">⚠</span> Can't delete yet
+                    {/* WARNING AREA */}
+                    <p className="shrink-0 text-sm font-bold text-amber-600">⚠ Can't delete yet</p>
+                    <h2 id="delete-blocked-title" className="mt-1 shrink-0 text-lg font-semibold text-stone-700">
+                        {blockedCopies.length} {blockedCopies.length === 1 ? "copy is" : "copies are"} still in use
                     </h2>
 
-                    {/* Book title */}
-                    <p className="mt-1 text-sm font-bold uppercase text-stone-700 wrap-anywhere">
-                        {mainTitle(bookDetails.book_title)}
+                    {/* LIST OF BLOCKED COPIES AREA (scrolls if long) */}
+                    <ul className="mt-3 min-h-0 space-y-1.5 overflow-y-auto">
+                        {blockedCopies.map((copy) => (
+                            <li key={copy.barcode} className="flex items-center justify-between gap-3 rounded-md bg-white/70 px-3 py-2 text-sm">
+
+                                {/* Left: Book ID on top, title below */}
+                                <span className="min-w-0">
+                                    {/* BARCODE AREA */}
+                                    <span className="block font-mono text-sm text-stone-500">{copy.barcode}</span>
+
+                                    {/* BOOK TITLE AREA */}
+                                    <span className="block truncate font-medium uppercase text-stone-700">
+                                        {bookDetails.book_title.split(": ")[0]}
+                                    </span>
+
+                                    {bookDetails.book_title.includes(": ") && (
+                                    <span className="block truncate text-sm text-stone-500">
+                                        {bookDetails.book_title.split(": ").slice(1).join(": ")}
+                                    </span>
+                                    )}
+
+                                    {/* ISBN AREA */}
+                                    <span className="block text-sm text-stone-500">
+                                        ISBN: {[bookDetails.isbn_10, bookDetails.isbn_13].filter(Boolean).join(" & ") || "-"}
+                                    </span>
+                                </span>
+
+                                {/* Right: status badge */}
+                                <span className="shrink-0 rounded-full bg-amber-100 px-2 py-0.5 text-xs font-bold capitalize text-amber-700">
+                                    {copy.status}
+                                </span>
+                            </li>
+                        ))}
+                    </ul>
+
+                    {/* DELETION RULE AREA */}
+                    <p className="mt-3 shrink-0 rounded-md border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-800">
+                        <span className="font-bold">Deletion rule:</span> Borrowed or reserved copies can't be deleted. Wait until they are returned or the reservation is cancelled.
                     </p>
 
-                    {/* Why it is blocked */}
-                    <p className="mt-3 text-sm text-stone-600">
-                        {deleteOption === "copy"
-                            ? `Book ID ${book.barcode} is ${thisCopy?.status ?? book.status}. Wait until it is returned or the reservation ends.`
-                            : "Every copy must be free before the book can be removed. Wait until borrowed copies are returned and reservations end."}
-                    </p>
-
-                    {/* Copy counts: 3 small boxes side by side */}
-                    <div className="mt-3 grid grid-cols-3 gap-2 text-center">
-                        <div className="rounded-md bg-white/70 px-2 py-2">
-                            <p className="text-lg font-bold text-red-600">{borrowedCount}</p>
-                            <p className="text-xs text-stone-500">Borrowed</p>
-                        </div>
-                        <div className="rounded-md bg-white/70 px-2 py-2">
-                            <p className="text-lg font-bold text-amber-600">{reservedCount}</p>
-                            <p className="text-xs text-stone-500">Reserved</p>
-                        </div>
-                        <div className="rounded-md bg-white/70 px-2 py-2">
-                            <p className="text-lg font-bold text-emerald-600">{freeCount}</p>
-                            <p className="text-xs text-stone-500">Free</p>
-                        </div>
-                    </div>
-
-                    {/* Deletion rule */}
-                    <p className="mt-3 rounded-md border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-800">
-                        <span className="font-bold">Deletion rule:</span> copies that are borrowed or reserved can't be deleted. Available, lost and damaged copies can.
-                    </p>
-
-                    <footer className="mt-4 flex justify-end">
+                    {/* CLOSE BUTTON AREA (focused first when the popup opens) */}
+                    <footer className="mt-4 flex shrink-0 justify-end">
                         <button
                             type="button"
-                            onClick={onClose}
                             autoFocus
-                            className="cursor-pointer text-sm font-bold text-stone-600 hover:underline"
+                            onClick={onClose}
+                            className="cursor-pointer font-bold text-stone-600 hover:underline"
                         >
                             CLOSE
                         </button>
@@ -199,160 +174,161 @@ function BookDeletion({book, onClose, onDeleted}) {
         );
     }
 
-    // ===== POPUP 3: CONFIRM DELETE =====
-    if (dialogBox === "dialogBox_3") {
-        // Whole book → show the ISBN; one copy → show its Book ID
-        const isbnText = [bookDetails.isbn_10, bookDetails.isbn_13].filter(Boolean).join(" & ") || "-";
-        const total = bookDetails.total_copies;
+    // ===== DELETION CONFIRMATION =====
+    // Shows when the copy/book is free to delete (last chance to cancel)
+    if (dialogBox === "deletionConfirm") {
+        // No. of copies left after deleting one copy
+        const copiesLeft = totalCopies - 1;
 
-        // One copy → same style as the bulk "REMOVE COPIES" confirmation
-        if (!deletesWholeBook) {
-            const subtitle = bookDetails.book_title.includes(": ")
-                ? bookDetails.book_title.split(": ").slice(1).join(": ")
-                : null;
+        return (
+            // Dark overlay behind the popup
+            <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
+                <div
+                    role="alertdialog"
+                    aria-modal="true"
+                    aria-labelledby="delete-confirm-title"
+                    className="w-full max-w-md overflow-hidden rounded-lg bg-[#E5E5E5] shadow-xl"
+                >
+                    {/* RED HEADER AREA */}
+                    <header className="bg-red-600 px-6 py-2 text-sm font-bold tracking-wide text-white">
+                        {deletesWholeBook ? "REMOVE BOOK" : "REMOVE COPY"}
+                    </header>
 
-            return (
-                <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
-                    <div role="dialog" aria-modal="true" aria-labelledby="confirm-delete-title" className="w-full max-w-md overflow-hidden rounded-lg bg-[#E5E5E5] shadow-xl">
-                        {/* Red header bar */}
-                        <div className="bg-red-600 py-1.5 text-center text-[15px] font-bold text-white">
-                            REMOVE COPY
-                        </div>
+                    <div className="px-6 pt-4 pb-4">
+                        {/* QUESTION AREA */}
+                        <h2 id="delete-confirm-title" className="text-lg font-bold text-red-600">
+                            {deletesWholeBook ? "REMOVE 1 BOOK?" : "REMOVE 1 COPY?"}
+                        </h2>
+                        <p className="mt-1 text-sm text-stone-600">
+                            {deletesWholeBook
+                                ? `Are you sure you want to remove this book and all ${totalCopies} of its ${totalCopies === 1 ? "copy" : "copies"}?`
+                                : "Are you sure you want to remove this copy?"}
+                        </p>
 
-                        <div className="px-6 pt-4 text-sm text-stone-700">
-                            <h2 id="confirm-delete-title" className="text-center font-bold text-red-600">
-                                REMOVE 1 COPY?
-                            </h2>
-                            <p className="mt-1 text-center">
-                                Are you sure you want to remove this copy from the library?
+                        {/* LAST COPY NOTE AREA */}
+                        {isLastCopy && (
+                            <p className="mt-3 rounded-md border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-800">
+                                <span className="font-bold">Last copy:</span> This is the only copy of the book, so the book will be removed too.
                             </p>
+                        )}
 
-                            {/* The copy (Book ID · title · subtitle · ISBN · status) */}
-                            <ul className="mt-3 rounded-md bg-white/60 px-3 text-sm">
-                                <li className="flex items-baseline justify-between gap-3 py-1.5">
-                                    <span className="min-w-0">
-                                        <span className="block font-medium text-stone-700">{book.barcode}</span>
-                                        <span className="block text-xs uppercase text-stone-600 wrap-anywhere">{mainTitle(bookDetails.book_title)}</span>
-                                        {subtitle && (
-                                            <span className="block text-xs text-stone-500 wrap-anywhere">{subtitle}</span>
-                                        )}
-                                        <span className="block text-xs text-stone-500">ISBN: {isbnText}</span>
-                                    </span>
-                                    <span className="shrink-0 text-xs capitalize text-stone-500">{book.status}</span>
-                                </li>
-                            </ul>
-
-                            <p className="mt-3">This action cannot be undone.</p>
-                            <p className="mt-1 text-xs text-stone-500">
-                                {total - 1} {total - 1 === 1 ? "copy" : "copies"} of this book will remain.
-                            </p>
-
-                            {/* Error from the backend */}
-                            {error && (
-                                <p role="alert" className="mt-2 text-center text-red-600">{error}</p>
+                        {/* BOOK CARD AREA */}
+                        <div className="mt-3 rounded-md bg-white/70 px-3 py-2 text-sm">
+                            {/* BARCODE AREA (copy only) */}
+                            {!deletesWholeBook && (
+                                <span className="block font-mono text-sm text-stone-500">{book.barcode}</span>
                             )}
+
+                            {/* BOOK TITLE AREA */}
+                            <span className="block font-medium uppercase text-stone-700 wrap-anywhere">
+                                {bookDetails.book_title.split(": ")[0]}
+                            </span>
+                            {bookDetails.book_title.includes(": ") && (
+                                <span className="block text-sm text-stone-500 wrap-anywhere">
+                                    {bookDetails.book_title.split(": ").slice(1).join(": ")}
+                                </span>
+                            )}
+
+                            {/* ISBN · STATUS (copy) or ISBN · NO. OF COPIES (book) AREA */}
+                            <span className="block text-sm text-stone-500">
+                                ISBN: {[bookDetails.isbn_10, bookDetails.isbn_13].filter(Boolean).join(" & ") || "-"}
+
+                                {/* Separator */}
+                                {" · "}
+
+                                {deletesWholeBook ? (
+                                    `${totalCopies} ${totalCopies === 1 ? "copy" : "copies"}`
+                                ) : (
+                                    <span className="capitalize">{book.status}</span>
+                                )}
+                            </span>
                         </div>
 
-                        <footer className="flex justify-end gap-8 px-6 py-3">
+                        {/* WARNING AREA */}
+                        <p className="mt-3 text-sm font-medium text-red-600">This action cannot be undone.</p>
+
+                        {/* COPIES LEFT AREA (copy only) */}
+                        {!deletesWholeBook && (
+                            <p className="text-xs text-stone-500">
+                                {copiesLeft} {copiesLeft === 1 ? "copy" : "copies"} of this book will remain.
+                            </p>
+                        )}
+
+                        {/* ERROR AREA (backend error when deleting) */}
+                        {error && (
+                            <p role="alert" className="mt-3 text-sm text-red-600">{error}</p>
+                        )}
+
+                        {/* BUTTONS AREA (CANCEL focused first, so Enter never deletes by accident) */}
+                        <footer className="mt-4 flex justify-end gap-8">
                             <button
                                 type="button"
-                                onClick={onClose}
-                                disabled={deleting}
                                 autoFocus
-                                className="cursor-pointer font-medium text-stone-700 hover:underline disabled:cursor-not-allowed disabled:opacity-40"
+                                onClick={onClose}
+                                className="cursor-pointer font-bold text-stone-600 hover:underline"
                             >
                                 CANCEL
                             </button>
                             <button
                                 type="button"
+                                className="cursor-pointer font-bold text-red-600 hover:underline disabled:cursor-not-allowed disabled:opacity-40 disabled:no-underline"
                                 onClick={handleDelete}
                                 disabled={deleting}
-                                className="cursor-pointer font-bold text-red-600 hover:underline disabled:cursor-not-allowed disabled:opacity-40 disabled:no-underline"
                             >
                                 {deleting ? "REMOVING..." : "REMOVE"}
                             </button>
                         </footer>
                     </div>
                 </div>
-            );
-        }
+            </div>
+        );
+    }
 
-        // Whole book (or the last copy) → same style as the bulk "REMOVE BOOKS" confirmation
-        const bookSubtitle = bookDetails.book_title.includes(": ")
-            ? bookDetails.book_title.split(": ").slice(1).join(": ")
-            : null;
+    // ===== DELETION DONE =====
+    // Shows after the copy/book was deleted
+    if (dialogBox === "deletionDone") {
+        // Main title only (before ": ")
+        const mainTitle = bookDetails.book_title.split(": ")[0];
 
         return (
+            // Dark overlay behind the popup
             <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
-                <div role="dialog" aria-modal="true" aria-labelledby="confirm-delete-title" className="w-full max-w-md overflow-hidden rounded-lg bg-[#E5E5E5] shadow-xl">
-                    {/* Red header bar */}
-                    <div className="bg-red-600 py-1.5 text-center text-[15px] font-bold text-white">
-                        REMOVE BOOK
+                <div
+                    role="dialog"
+                    aria-modal="true"
+                    aria-labelledby="delete-done-title"
+                    className="w-full max-w-sm rounded-lg bg-[#E5E5E5] px-6 pt-6 pb-4 text-center shadow-xl"
+                >
+                    {/* CHECK ICON AREA */}
+                    <div className="mx-auto flex size-12 items-center justify-center rounded-full bg-emerald-100 text-2xl font-bold text-emerald-600">
+                        ✓
                     </div>
 
-                    <div className="px-6 pt-4 text-sm text-stone-700">
-                        <h2 id="confirm-delete-title" className="text-center font-bold text-red-600">
-                            REMOVE 1 BOOK?
-                        </h2>
-                        <p className="mt-1 text-center">
-                            Are you sure you want to remove this book and all {total} of its {total === 1 ? "copy" : "copies"} from the library?
-                        </p>
+                    {/* MESSAGE AREA */}
+                    <h2 id="delete-done-title" className="mt-3 text-lg font-semibold text-stone-700">
+                        {deletesWholeBook ? "Book removed" : "Copy deleted"}
+                    </h2>
+                    <p className="mt-1 text-sm text-stone-600 wrap-anywhere">
+                        {deletesWholeBook
+                            ? `${mainTitle} and its ${totalCopies} ${totalCopies === 1 ? "copy were" : "copies were"} removed.`
+                            : `Book ID ${book.barcode} was removed. ${mainTitle} now has ${totalCopies - 1} ${totalCopies - 1 === 1 ? "copy" : "copies"}.`}
+                    </p>
 
-                        {/* Last copy: the copy option removes the whole book */}
-                        {isLastCopy && (
-                            <p className="mt-3 rounded-md border border-amber-200 bg-amber-50 px-3 py-2 text-center text-xs text-amber-800">
-                                This is the only copy, so the whole book will be removed.
-                            </p>
-                        )}
-
-                        {/* The book (title · subtitle · ISBN · number of copies) */}
-                        <ul className="mt-3 rounded-md bg-white/60 px-3 text-sm">
-                            <li className="flex items-baseline justify-between gap-3 py-1.5">
-                                <span className="min-w-0">
-                                    <span className="block font-medium uppercase text-stone-700 wrap-anywhere">{mainTitle(bookDetails.book_title)}</span>
-                                    {bookSubtitle && (
-                                        <span className="block text-xs text-stone-500 wrap-anywhere">{bookSubtitle}</span>
-                                    )}
-                                    <span className="block text-xs text-stone-500">ISBN: {isbnText}</span>
-                                </span>
-                                <span className="shrink-0 text-xs text-stone-500">
-                                    {total} {total === 1 ? "copy" : "copies"}
-                                </span>
-                            </li>
-                        </ul>
-
-                        <p className="mt-3">This action cannot be undone.</p>
-
-                        {/* Error from the backend (e.g. a copy was borrowed in the meantime) */}
-                        {error && (
-                            <p role="alert" className="mt-2 text-center text-red-600">{error}</p>
-                        )}
-                    </div>
-
-                    <footer className="flex justify-end gap-8 px-6 py-3">
+                    {/* OK BUTTON AREA */}
+                    <footer className="mt-4 flex justify-center">
                         <button
                             type="button"
-                            onClick={onClose}
-                            disabled={deleting}
                             autoFocus
-                            className="cursor-pointer font-medium text-stone-700 hover:underline disabled:cursor-not-allowed disabled:opacity-40"
+                            onClick={onClose}
+                            className="cursor-pointer font-bold text-emerald-600 hover:underline"
                         >
-                            CANCEL
-                        </button>
-                        <button
-                            type="button"
-                            onClick={handleDelete}
-                            disabled={deleting}
-                            className="cursor-pointer font-bold text-red-600 hover:underline disabled:cursor-not-allowed disabled:opacity-40 disabled:no-underline"
-                        >
-                            {deleting ? "REMOVING..." : "REMOVE"}
+                            OK
                         </button>
                     </footer>
                 </div>
             </div>
         );
     }
-    
 
     return (
         // Dark overlay behind the popup (covers the whole page)
@@ -436,7 +412,7 @@ function BookDeletion({book, onClose, onDeleted}) {
                     <button
                         type="button"
                         onClick={onClose}
-                        className="cursor-pointer text-sm font-bold text-stone-600 hover:underline"
+                        className="cursor-pointer font-bold text-stone-600 hover:underline"
                     >
                         CANCEL
                     </button>
@@ -444,7 +420,7 @@ function BookDeletion({book, onClose, onDeleted}) {
                         type="button"
                         onClick={handleConfirm}
                         disabled={!deleteOption || checking}
-                        className="cursor-pointer text-sm font-bold text-emerald-600 hover:underline disabled:cursor-not-allowed disabled:opacity-40 disabled:no-underline"
+                        className="cursor-pointer font-bold text-emerald-600 hover:underline disabled:cursor-not-allowed disabled:opacity-40 disabled:no-underline"
                     >
                         {checking ? "CHECKING..." : "CONFIRM"}
                     </button>

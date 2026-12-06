@@ -264,7 +264,7 @@ function ShelfAssign({ onClose, assignShelf, onSaved }) {
           <button
             type="button"
             onClick={onClose}
-            className="cursor-pointer text-sm font-bold text-stone-600 hover:underline"
+            className="cursor-pointer font-bold text-stone-600 hover:underline"
           >
             CLOSE
           </button>
@@ -272,7 +272,7 @@ function ShelfAssign({ onClose, assignShelf, onSaved }) {
             type="button"
             onClick={handleSave}
             disabled={selectedShelfBooks.length === 0 || saving}
-            className="cursor-pointer text-sm font-bold text-emerald-600 hover:underline disabled:cursor-not-allowed disabled:opacity-40 disabled:no-underline"
+            className="cursor-pointer font-bold text-emerald-600 hover:underline disabled:cursor-not-allowed disabled:opacity-40 disabled:no-underline"
           >
             {saving ? "SAVING..." : "SAVE"}
           </button>

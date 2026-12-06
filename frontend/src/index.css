@@ -28,6 +28,12 @@
   body {
     color: var(--color-stone-600);
   }
+
+  /* Default button size for the whole app (14px = text-sm). Every popup button (CLOSE, CANCEL, CONFIRM, OK...) uses this one size */
+  button {
+    font-size: var(--text-sm);
+    line-height: var(--text-sm--line-height);
+  }
 }
 
 
