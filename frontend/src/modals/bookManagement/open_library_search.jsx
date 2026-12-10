@@ -238,7 +238,7 @@ const handleLoadMore = () => {
         </div>
 
         {/* CLOSE Button */}
-        <footer className="shrink-0 border-t border-stone-200 bg-white/60 px-4 py-3 text-center">
+        <footer className="shrink-0 border-t border-stone-200 bg-white/60 px-4 py-1.5 text-center">
           <button
             type="button"
             onClick={onClose}
@@ -254,7 +254,7 @@ const handleLoadMore = () => {
         <AddBook
         book={addBook}
         onClose={() => setAddBook(null)}
-        onSaved={() => onBookAdded()} // reload the book table (loadBooks in booklist_table)
+        onSaved={() => onBookAdded()} // reload the book table (loadBooks in book_management)
         />
       )}
 

@@ -37,6 +37,33 @@
 }
 
 
+/* ===== PRINT LABELS (only when printing) ===== */
+/* A4 sticker paper, no page margins (print at 100% / Actual size) */
+@page {
+  size: A4;
+  margin: 0;
+}
+
+@media print {
+  /* Hide the whole app... */
+  body * {
+    visibility: hidden;
+  }
+
+  /* ...except the print labels popup and everything inside it */
+  .print-area,
+  .print-area * {
+    visibility: visible;
+  }
+
+  /* Put the stickers at the top-left corner of the paper */
+  .print-area {
+    position: absolute;
+    top: 0;
+    left: 0;
+  }
+}
+
 .sidebar {
   transform: translateX(-100%);
   visibility: hidden;

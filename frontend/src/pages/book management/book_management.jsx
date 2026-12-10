@@ -7,6 +7,7 @@ import SearchOpenLibrary from "../../modals/bookManagement/open_library_search";
 import AddBook from "../../modals/bookManagement/add_book";
 import BookDeletion from "../../dialog_box/book_management/book_deletion";
 import BulkDeletion from "../../dialog_box/book_management/bulk_deletion";
+import PrintLabels from "../../modals/bookManagement/print_label";
 
 function BookManagement() {
   /* Which tab is showing: "books" (table) or "shelves" */
@@ -30,6 +31,8 @@ function BookManagement() {
   const [showSelected, setShowSelected] = useState(false);
   const [bulkDeletion, setBulkDeletion] = useState(null); //useState for bulk deletion pop up
   const [copyView, setCopyView] = useState("all");
+  const [isPrintMode, setIsPrintMode] = useState(false);
+  const [printLabels, setPrintLabels] = useState(null) 
 
   /* Backend connection: load the book list (also called again after a book is added) */
   const loadBooks = () => {
@@ -111,6 +114,9 @@ function BookManagement() {
   ? onePerBook.filter((book) => checkedBarcodes.includes(book.barcode))
   : onePerBook;
 
+  // REMOVE BOOK or PRINT LABELS MODE:
+  const isSelectMode = isRemoveMode || isPrintMode;
+
   return (
     <section className="mt-1 min-w-0 min-h-0 p-4">
       <div className="flex flex-wrap items-center justify-between gap-4">
@@ -135,10 +141,11 @@ function BookManagement() {
               setIsRemoveMode(false);
               setCheckedBarcodes([]);
               setShowSelected(false);
+              setIsPrintMode(false);
             }}
-            aria-current={activeTab === "books" && !isRemoveMode ? "page" : undefined}
+            aria-current={activeTab === "books" && !isSelectMode ? "page" : undefined}
             className={`cursor-pointer px-3 py-1 font-semibold text-sm hover:text-emerald-600 transition-colors duration-150 ${
-              activeTab === "books" && !isRemoveMode
+              activeTab === "books" && !isSelectMode
                 ? "text-emerald-600 underline underline-offset-4"
                 : "text-stone-600"
             }`}
@@ -164,6 +171,7 @@ function BookManagement() {
               setCheckedBarcodes([]);
               setShowSelected(false);
               setCopyView("all");
+              setIsPrintMode(false);
             }}
             aria-pressed={isRemoveMode}
             className={`cursor-pointer px-3 py-1 font-semibold text-sm hover:text-emerald-600 transition-colors duration-150 ${
@@ -185,6 +193,7 @@ function BookManagement() {
               setCheckedBarcodes([]);
               setShowSelected(false);
               setCopyView("all");
+              setIsPrintMode(false);
             }}
             aria-current={activeTab === "shelves" ? "page" : undefined}
             className={`cursor-pointer px-3 py-1 font-semibold text-sm hover:text-emerald-600 transition-colors duration-150 ${
@@ -199,9 +208,20 @@ function BookManagement() {
           {/* PRINT BARCODE */}
           <button
             type="button"
-            className="cursor-pointer px-3 py-1 font-semibold text-sm text-stone-600 hover:text-emerald-600 transition-colors duration-150"
+            onClick={() => {
+              setIsPrintMode(!isPrintMode);
+              setIsRemoveMode(false);
+              setActiveTab("books");
+              setCheckedBarcodes([]);
+              setShowSelected(false);
+              setStatusFilter("all");
+            }}
+            aria-pressed={isPrintMode}
+            className={`cursor-pointer px-3 py-1 font-semibold text-sm hover:text-emerald-600 transition-colors duration-150 ${
+              isPrintMode ? "text-emerald-600 underline underline-offset-4" : "text-stone-600"
+            }`}
           >
-            PRINT BARCODE
+            PRINT LABELS
           </button>
         </div>
       </div>
@@ -243,8 +263,8 @@ function BookManagement() {
               <option value="author">Author</option>
             </select>
 
-            {/* REMOVE MODE: Shows Show Selected, Deselect and Remove Buttons*/}
-            {isRemoveMode && (
+            {/* REMOVE / PRINT MODE: Shows Show Selected, Deselect and Remove or Print Labels Buttons*/}
+            {isSelectMode && (
               <>
               <button
               type="button"
@@ -270,6 +290,8 @@ function BookManagement() {
                 DESELECT
               </button>
 
+              {/* REMOVE Mode only */}
+              {isRemoveMode && (
               <button
               type="button"
               disabled={checkedBarcodes.length === 0}
@@ -278,6 +300,27 @@ function BookManagement() {
                 >
                   REMOVE{checkedBarcodes.length > 0 ? `(${checkedBarcodes.length})` : ""}
                 </button>
+              )}
+
+              {/* PRINT LABEL Mode only */}
+              {isPrintMode && (
+                <button
+                type="button"
+                disabled={checkedBarcodes.length === 0}
+                onClick={() => setPrintLabels(
+                  sortedBooks
+                  .filter((book) => checkedBarcodes.includes(book.barcode))
+                  .map((book) => ({
+                    barcode: book.barcode,
+                    title: book.book_title.split(": ")[0],
+                    callNumber: [book.ddc_number, book.author_number].filter(Boolean).join(" ") || "-",
+                  }))
+                )}
+                className="cursor-pointer rounded-full border border-[#AE5DCC] px-3 py-0.5 text-xs font-bold text-[#8A3FAA] transition-colors hover:bg-purple-50 disabled:cursor-not-allowed disabled:opacity-40"
+                >
+                  PRINT LABELS{checkedBarcodes.length > 0 ? `(${checkedBarcodes.length})` : ""}
+                </button>
+              )}
               </>
             )
 
@@ -290,7 +333,7 @@ function BookManagement() {
               <thead className="bg-emerald-500 text-white">
                 <tr>
                   {/* Checkbox column */}
-                  {isRemoveMode && (
+                  {isSelectMode && (
                     <th
                       scope="col"
                       className="w-10 px-3 py-1 font-normal sticky top-0 z-10 bg-emerald-500"
@@ -341,6 +384,11 @@ function BookManagement() {
                     scope="col"
                     className="px-4 py-1 font-normal sticky top-0 z-10 bg-emerald-500 text-nowrap"
                   >
+                    {/* PRINT MODE: "Call No." | Other modes: "Status" */}
+                    {isPrintMode ?(
+                      "Call No."
+                    ) : (
+                      <>
                     Status
                     {/* Filter system para ifilter and mga libro sa table base sa status nila  */}
                     <select
@@ -356,6 +404,8 @@ function BookManagement() {
                       <option value="lost">Lost</option>
                       <option value="damaged">Damaged</option>
                     </select>
+                    </>
+                    )}
                   </th>
                   <th
                     scope="col"
@@ -376,7 +426,7 @@ function BookManagement() {
                   >
 
                     {/* Checkbox row, Only show in Remove Books Mode */}
-                    {isRemoveMode && (
+                    {isSelectMode && (
                       <td className="px-3 py-1.5">
                         <input
                         type="checkbox"
@@ -418,7 +468,9 @@ function BookManagement() {
                       )}
                     </td>
                     <td className="px-4 py-1.5 text-sm text-stone-600 capitalize">
-                      {book.status}
+                      {isPrintMode
+                      ? [book.ddc_number, book.author_number].filter(Boolean).join(" ") || "-"
+                      : book.status}
                     </td>
                     <td className="px-3">
                       <button
@@ -432,7 +484,7 @@ function BookManagement() {
                         View
                       </button>
 
-                    {!isRemoveMode && (
+                    {!isSelectMode && (
                       <button
                         type="button"
                         onClick={() => handleEditBook(book)}
@@ -459,7 +511,7 @@ function BookManagement() {
                 {loading && (
                   <tr>
                     <td
-                      colSpan={isRemoveMode ? 7 : 6}
+                      colSpan={isSelectMode ? 7 : 6}
                       role="status"
                       className="px-4 py-6 text-center"
                     >
@@ -474,7 +526,7 @@ function BookManagement() {
                 {visibleBooks.length === 0 && !error && !loading && (
                   <tr>
                     <td
-                      colSpan={isRemoveMode ? 7 : 6}
+                      colSpan={isSelectMode ? 7 : 6}
                       className="px-4 py-6 text-center text-sm text-stone-500"
                     >
                      {showSelected ? "No books selected." : "No book record found in the database."}
@@ -485,7 +537,7 @@ function BookManagement() {
                 {/* If backend fails show this conditional error message from "setError useState"*/}
                 {error && (
                   <tr>
-                    <td colSpan={isRemoveMode ? 7 : 6} className="text-center">
+                    <td colSpan={isSelectMode? 7 : 6} className="text-center">
                       <p role="alert" className="mt-6 text-sm text-red-600">
                         {error}
                       </p>
@@ -566,6 +618,14 @@ function BookManagement() {
           setCheckedBarcodes([]);
           setShowSelected(false);
         }}
+        />
+      )}
+
+      {/* Print labels popup */}
+      {printLabels && (
+        <PrintLabels
+        labels={printLabels}
+        onClose={() => setPrintLabels(null)}
         />
       )}
     </section>
