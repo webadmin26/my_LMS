@@ -9,6 +9,8 @@ class BookListItem(BaseModel):
     isbn_10: str | None # None = book has no ISBN
     isbn_13: str | None
     status: str
+    ddc_number: str | None
+    author_number: str | None
 
 
 # Book Info Modal

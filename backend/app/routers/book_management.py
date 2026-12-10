@@ -51,6 +51,8 @@ def book_lists(db: Session = Depends(get_db)):
                isbn_table.isbn_10,
                isbn_table.isbn_13,
                book_copies_table.status,
+               books_table.ddc_number,
+               books_table.author_number,
         )
 
     # Itong code na ito ay para pagsamahin ang books at book_copies na table gamit ang foreign key
