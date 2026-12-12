@@ -8,6 +8,21 @@ import AddBook from "../../modals/bookManagement/add_book";
 import BookDeletion from "../../dialog_box/book_management/book_deletion";
 import BulkDeletion from "../../dialog_box/book_management/bulk_deletion";
 import PrintLabels from "../../modals/bookManagement/print_label";
+import { Icon } from "../../components/icons";
+
+// Status pill colors: pill = background + text, dot = the small colored circle
+const STATUS_PILL = {
+  available: { pill: "bg-emerald-100 text-emerald-700", dot: "bg-emerald-500" },
+  borrowed: { pill: "bg-amber-100 text-amber-700", dot: "bg-amber-500" },
+  reserved: { pill: "bg-[#AE5DCC]/15 text-[#8A3FAA]", dot: "bg-[#AE5DCC]" },
+  lost: { pill: "bg-red-100 text-red-700", dot: "bg-red-500" },
+  damaged: { pill: "bg-red-100 text-red-700", dot: "bg-red-500" },
+  other: { pill: "bg-stone-100 text-stone-600", dot: "bg-stone-400" },
+};
+
+// Look of the round View / Edit / Delete buttons in the Action column
+const actionButton =
+  "flex size-[34px] cursor-pointer items-center justify-center rounded-[10px] border border-stone-300 bg-white text-stone-600 transition-colors hover:border-emerald-600 hover:bg-emerald-50 hover:text-emerald-700";
 
 function BookManagement() {
   /* Which tab is showing: "books" (table) or "shelves" */
@@ -117,20 +132,54 @@ function BookManagement() {
   // REMOVE BOOK or PRINT LABELS MODE:
   const isSelectMode = isRemoveMode || isPrintMode;
 
-  return (
-    <section className="mt-1 min-w-0 min-h-0 p-4">
-      <div className="flex flex-wrap items-center justify-between gap-4">
-        {/* Clicking the title goes back to the books table */}
-        <h2 className="inline-block bg-emerald-500 text-white font-bold text-xs">
-          <button
-            type="button"
-            onClick={() => setActiveTab("books")}
-            className="cursor-pointer px-3 py-1"
-          >
-            📙BOOK MANAGEMENT
-          </button>
-        </h2>
+  // Counts for the title line: all copies in the db by status (e.g. "97 available")
+  const countStatus = (status) => books.filter((book) => book.status === status).length;
 
+  // Look of the 5 mode buttons: active = filled green, others = white outlined
+  const modeButton = (isActive) =>
+    `inline-flex cursor-pointer items-center gap-1.5 rounded-[10px] border px-3 py-2 text-[13px] font-semibold whitespace-nowrap transition-colors duration-150 ${
+      isActive
+        ? "border-emerald-600 bg-emerald-600 text-white shadow-[0_6px_14px_rgba(5,150,105,0.3)]"
+        : "border-stone-300 bg-white text-stone-600 hover:border-emerald-600 hover:text-emerald-700"
+    }`;
+
+  return (
+    // ===== PAGE CARD (white, rounded) =====
+    <section className="min-w-0 min-h-0 rounded-2xl bg-white p-4 shadow-[0_10px_30px_rgba(0,0,0,0.06)] sm:p-6">
+      {/* ===== TITLE ROW: icon + Book Management + counts | mode buttons ===== */}
+      <div className="flex flex-wrap items-center justify-between gap-4">
+        <div className="flex items-center gap-3">
+          {/* PAGE ICON AREA */}
+          <div className="flex size-10 shrink-0 items-center justify-center rounded-[11px] bg-emerald-500 text-white shadow-[0_6px_14px_rgba(16,185,129,0.3)]">
+            <Icon name="books" className="size-[22px]" />
+          </div>
+
+          <div className="leading-tight">
+            {/* Clicking the title goes back to the books table */}
+            <h2>
+              <button
+                type="button"
+                onClick={() => setActiveTab("books")}
+                className="cursor-pointer text-lg font-bold text-stone-800"
+              >
+                Book Management
+              </button>
+            </h2>
+
+            {/* COUNTS AREA: total · available · borrowed · reserved */}
+            <p className="mt-0.5 text-xs text-stone-500">
+              {books.length} {books.length === 1 ? "copy" : "copies"}
+              {" · "}
+              <span className="font-semibold text-emerald-600">{countStatus("available")} available</span>
+              {" · "}
+              <span className="font-semibold text-amber-600">{countStatus("borrowed")} borrowed</span>
+              {" · "}
+              <span className="font-semibold text-[#AE5DCC]">{countStatus("reserved")} reserved</span>
+            </p>
+          </div>
+        </div>
+
+        {/* MODE BUTTONS AREA */}
         <div className="flex flex-wrap items-center gap-2">
           {/* BOOKS (back to the books table) */}
           <button
@@ -144,22 +193,20 @@ function BookManagement() {
               setIsPrintMode(false);
             }}
             aria-current={activeTab === "books" && !isSelectMode ? "page" : undefined}
-            className={`cursor-pointer px-3 py-1 font-semibold text-sm hover:text-emerald-600 transition-colors duration-150 ${
-              activeTab === "books" && !isSelectMode
-                ? "text-emerald-600 underline underline-offset-4"
-                : "text-stone-600"
-            }`}
+            className={modeButton(activeTab === "books" && !isSelectMode)}
           >
-            BOOKS
+            <Icon name="books" className="size-[17px]" />
+            Books
           </button>
 
           {/* ADD BOOK */}
           <button
             type="button"
             onClick={() => setAddOption(true)}
-            className="cursor-pointer px-3 py-1 font-semibold text-stone-600 text-sm hover:text-emerald-600 transition-colors duration-150"
+            className={modeButton(false)}
           >
-            ADD BOOK
+            <Icon name="plus" className="size-[17px] text-emerald-600" />
+            Add Book
           </button>
 
           {/* REMOVE BOOK */}
@@ -174,13 +221,10 @@ function BookManagement() {
               setIsPrintMode(false);
             }}
             aria-pressed={isRemoveMode}
-            className={`cursor-pointer px-3 py-1 font-semibold text-sm hover:text-emerald-600 transition-colors duration-150 ${
-              isRemoveMode
-                ? "text-emerald-600 underline underline-offset-4"
-                : "text-stone-600"
-            }`}
+            className={modeButton(isRemoveMode)}
           >
-            REMOVE BOOK
+            <Icon name="trash" className={`size-[17px] ${isRemoveMode ? "" : "text-emerald-600"}`} />
+            Remove Book
           </button>
 
           {/* BOOK SHELVES */}
@@ -196,13 +240,10 @@ function BookManagement() {
               setIsPrintMode(false);
             }}
             aria-current={activeTab === "shelves" ? "page" : undefined}
-            className={`cursor-pointer px-3 py-1 font-semibold text-sm hover:text-emerald-600 transition-colors duration-150 ${
-              activeTab === "shelves"
-                ? "text-emerald-600 underline underline-offset-4"
-                : "text-stone-600"
-            }`}
+            className={modeButton(activeTab === "shelves")}
           >
-            BOOK SHELVES
+            <Icon name="shelves" className={`size-[17px] ${activeTab === "shelves" ? "" : "text-emerald-600"}`} />
+            Book Shelves
           </button>
 
           {/* PRINT BARCODE */}
@@ -217,11 +258,10 @@ function BookManagement() {
               setStatusFilter("all");
             }}
             aria-pressed={isPrintMode}
-            className={`cursor-pointer px-3 py-1 font-semibold text-sm hover:text-emerald-600 transition-colors duration-150 ${
-              isPrintMode ? "text-emerald-600 underline underline-offset-4" : "text-stone-600"
-            }`}
+            className={modeButton(isPrintMode)}
           >
-            PRINT LABELS
+            <Icon name="qr" className={`size-[17px] ${isPrintMode ? "" : "text-emerald-600"}`} />
+            Print Labels
           </button>
         </div>
       </div>
@@ -237,31 +277,36 @@ function BookManagement() {
 
       {activeTab === "books" && (
         <>
-          <div className="flex flex-wrap items-center gap-2 mt-6">
-            <label htmlFor="search-book" className="sr-only">
-              Search Books
-            </label>
+          {/* ===== TOOLBAR (grey panel): search + search by | pills | copies + status filters ===== */}
+          <div className="mt-5 flex flex-wrap items-center gap-2.5 rounded-[14px] bg-[#E5E5E5] p-2.5">
+            {/* SEARCH BOX AREA: icon + input + "search by" select in one white box */}
+            <div className="flex w-full min-w-0 items-center rounded-[10px] border border-stone-300 bg-white sm:w-[430px]">
+              <Icon name="search" className="ml-3 size-[17px] text-stone-400" />
+              <label htmlFor="search-book" className="sr-only">
+                Search Books
+              </label>
 
-            <input
-              value={searchText}
-              onChange={(e) => setSearchText(e.target.value)}
-              id="search-book"
-              type="search"
-              placeholder="Search Book"
-              className="w-full border-b border-black px-2 py-1 sm:w-75"
-            />
+              <input
+                value={searchText}
+                onChange={(e) => setSearchText(e.target.value)}
+                id="search-book"
+                type="search"
+                placeholder="Search title, author, ISBN or Book ID..."
+                className="min-w-0 flex-1 bg-transparent px-2.5 py-2 text-sm text-stone-700 placeholder:text-stone-400 focus:outline-none"
+              />
 
-            <select
-              value={searchBy}
-              onChange={(e) => setSearchBy(e.target.value)}
-              aria-label="Search books by"
-              className="bg-stone-300 px-2 py-0.5 text-sm"
-            >
-              <option value="isbn">ISBN</option>
-              <option value="barcode">Book ID</option>
-              <option value="book_title">Title</option>
-              <option value="author">Author</option>
-            </select>
+              <select
+                value={searchBy}
+                onChange={(e) => setSearchBy(e.target.value)}
+                aria-label="Search books by"
+                className="cursor-pointer self-stretch rounded-r-[10px] border-l border-stone-300 bg-white px-3 text-[13px] font-semibold text-stone-600 focus:outline-none"
+              >
+                <option value="isbn">ISBN</option>
+                <option value="barcode">Book ID</option>
+                <option value="book_title">Title</option>
+                <option value="author">Author</option>
+              </select>
+            </div>
 
             {/* REMOVE / PRINT MODE: Shows Show Selected, Deselect and Remove or Print Labels Buttons*/}
             {isSelectMode && (
@@ -271,8 +316,8 @@ function BookManagement() {
               aria-pressed={showSelected}
               onClick={() => setShowSelected(!showSelected)}
               disabled={checkedBarcodes.length === 0 && !showSelected}
-              className={`cursor-pointer rounded-full border border-emerald-600 px-3 py-0.5 text-xs font-bold transition-colors disabled:cursor-not-allowed disabled:opacity-40 ${
-                showSelected ? "bg-emerald-600 text-white" : "text-emerald-600 hover:bg-emerald-100"
+              className={`cursor-pointer rounded-full border border-emerald-600 px-3 py-1 text-xs font-bold transition-colors disabled:cursor-not-allowed disabled:opacity-40 ${
+                showSelected ? "bg-emerald-600 text-white" : "bg-white text-emerald-600 hover:bg-emerald-100"
               }`}
               >
                 {showSelected ? "SHOW ALL BOOKS" : `SHOW SELECTED (${checkedBarcodes.length})`}
@@ -285,7 +330,7 @@ function BookManagement() {
                 setShowSelected(false);
               }}
               disabled={checkedBarcodes.length === 0}
-              className="cursor-pointer rounded-full border border-stone-500 px-3 py-0.5 text-xs font-bold text-stone-600 transition-colors hover:bg-stone-200 disabled:cursor-not-allowed disabled:opacity-40"
+              className="cursor-pointer rounded-full border border-stone-500 bg-white px-3 py-1 text-xs font-bold text-stone-600 transition-colors hover:bg-stone-200 disabled:cursor-not-allowed disabled:opacity-40"
               >
                 DESELECT
               </button>
@@ -296,7 +341,7 @@ function BookManagement() {
               type="button"
               disabled={checkedBarcodes.length === 0}
               onClick={() => setBulkDeletion(books.filter((book) => checkedBarcodes.includes(book.barcode)))}
-              className="cursor-pointer rounded-full border border-red-600 px-3 py-0.5 text-xs font-bold text-red-600 transition-colors hover:bg-red-50 disabled:cursor-not-allowed disabled:opacity-40"
+              className="cursor-pointer rounded-full border border-red-600 bg-white px-3 py-1 text-xs font-bold text-red-600 transition-colors hover:bg-red-50 disabled:cursor-not-allowed disabled:opacity-40"
                 >
                   REMOVE{checkedBarcodes.length > 0 ? `(${checkedBarcodes.length})` : ""}
                 </button>
@@ -316,7 +361,7 @@ function BookManagement() {
                     callNumber: [book.ddc_number, book.author_number].filter(Boolean).join(" ") || "-",
                   }))
                 )}
-                className="cursor-pointer rounded-full border border-[#AE5DCC] px-3 py-0.5 text-xs font-bold text-[#8A3FAA] transition-colors hover:bg-purple-50 disabled:cursor-not-allowed disabled:opacity-40"
+                className="cursor-pointer rounded-full border border-[#AE5DCC] bg-white px-3 py-1 text-xs font-bold text-[#8A3FAA] transition-colors hover:bg-purple-50 disabled:cursor-not-allowed disabled:opacity-40"
                 >
                   PRINT LABELS{checkedBarcodes.length > 0 ? `(${checkedBarcodes.length})` : ""}
                 </button>
@@ -326,90 +371,96 @@ function BookManagement() {
 
             }
 
+            {/* FILTERS AREA (right side): copies view + status (moved out of the table header) */}
+            <div className="ml-auto flex flex-wrap items-center gap-2.5">
+              {/* Filter for showing all copies or 1 copy per book */}
+              <label className="inline-flex items-center gap-1.5 rounded-[10px] border border-stone-300 bg-white py-1 pr-1 pl-3 text-[13px] font-semibold text-stone-600">
+                <Icon name="copies" className="size-4 text-emerald-600" />
+                <select
+                  value={copyView}
+                  onChange={(e) => {
+                    setCopyView(e.target.value);
+                    setCheckedBarcodes([]);
+                  }}
+                  aria-label="Show copies"
+                  className="cursor-pointer bg-transparent py-1 pr-1 focus:outline-none"
+                >
+                  <option value="all">All copies</option>
+                  <option value="one">One copy per book</option>
+                </select>
+              </label>
+
+              {/* Filter system para ifilter and mga libro sa table base sa status nila (hidden in print mode) */}
+              {!isPrintMode && (
+                <label className="inline-flex items-center gap-1.5 rounded-[10px] border border-stone-300 bg-white py-1 pr-1 pl-3 text-[13px] font-semibold text-stone-600">
+                  <Icon name="filter" className="size-4 text-emerald-600" />
+                  <span>Status:</span>
+                  <select
+                    value={statusFilter}
+                    onChange={(e) => setStatusFilter(e.target.value)}
+                    aria-label="Filter by status"
+                    className="cursor-pointer bg-transparent py-1 pr-1 focus:outline-none"
+                  >
+                    <option value="all">All</option>
+                    <option value="available">Available</option>
+                    <option value="borrowed">Borrowed</option>
+                    <option value="reserved">Reserved</option>
+                    <option value="lost">Lost</option>
+                    <option value="damaged">Damaged</option>
+                  </select>
+                </label>
+              )}
+            </div>
           </div>
 
-          <div className="mt-6 max-h-[70dvh] overflow-auto overscroll-x-contain">
-            <table className="table-fixed w-full min-w-3xl text-left">
-              <thead className="bg-emerald-500 text-white">
-                <tr>
+          {/* ===== TABLE (rounded top, emerald header, scrolls inside) ===== */}
+          <div className="table-scroll mt-4 max-h-[65dvh] overflow-auto overscroll-x-contain rounded-t-[14px]">
+            <table className="table-fixed w-full min-w-3xl border-separate border-spacing-0 text-left">
+              <thead className="text-white">
+                <tr className="[&>th:first-child]:rounded-tl-[14px] [&>th:last-child]:rounded-tr-[14px]">
                   {/* Checkbox column */}
                   {isSelectMode && (
                     <th
                       scope="col"
-                      className="w-10 px-3 py-1 font-normal sticky top-0 z-10 bg-emerald-500"
+                      className="w-10 px-4 py-3 text-[13px] font-semibold sticky top-0 z-10 bg-emerald-500"
                     >
                       <span className="sr-only">Select</span>
                     </th>
                   )}
                   <th
                     scope="col"
-                    className="px-4 py-1 font-normal sticky top-0 z-10 bg-emerald-500"
+                    className="w-44 px-4 py-3 text-[13px] font-semibold sticky top-0 z-10 bg-emerald-500"
                   >
                     Book ID
                   </th>
                   <th
                     scope="col"
-                    className="px-4 py-1 font-normal sticky top-0 z-10 w-[25%] bg-emerald-500"
+                    className="px-4 py-3 text-[13px] font-semibold sticky top-0 z-10 w-[28%] bg-emerald-500"
                   >
                     Title
-
-                    {/* Filter for showing all copies or 1 copy per book */}
-                      <select
-                        value={copyView}
-                        onChange={(e) => {
-                          setCopyView(e.target.value);
-                          setCheckedBarcodes([]);
-                        }}
-                        aria-label="Show copies"
-                        className="ml-2 bg-white text-stone-600 text-xs"
-                      >
-                        <option value="all">ALL copies</option>
-                        <option value="one">ONE copy per book</option>
-                      </select>
-                    
                   </th>
                   <th
                     scope="col"
-                    className="px-2 py-1 font-normal sticky top-0 z-10 w-[20%] bg-emerald-500"
+                    className="px-4 py-3 text-[13px] font-semibold sticky top-0 z-10 w-[18%] bg-emerald-500"
                   >
                     Author
                   </th>
                   <th
                     scope="col"
-                    className="px-4 py-1 font-normal sticky top-0 z-10 bg-emerald-500"
+                    className="px-4 py-3 text-[13px] font-semibold sticky top-0 z-10 bg-emerald-500"
                   >
                     ISBN
                   </th>
                   <th
                     scope="col"
-                    className="px-4 py-1 font-normal sticky top-0 z-10 bg-emerald-500 text-nowrap"
+                    className="w-36 px-4 py-3 text-[13px] font-semibold sticky top-0 z-10 bg-emerald-500 text-nowrap"
                   >
                     {/* PRINT MODE: "Call No." | Other modes: "Status" */}
-                    {isPrintMode ?(
-                      "Call No."
-                    ) : (
-                      <>
-                    Status
-                    {/* Filter system para ifilter and mga libro sa table base sa status nila  */}
-                    <select
-                      value={statusFilter}
-                      onChange={(e) => setStatusFilter(e.target.value)}
-                      aria-label="Filter by status"
-                      className="ml-2 bg-white text-stone-600 text-xs"
-                    >
-                      <option value="all">All</option>
-                      <option value="available">Available</option>
-                      <option value="borrowed">Borrowed</option>
-                      <option value="reserved">Reserved</option>
-                      <option value="lost">Lost</option>
-                      <option value="damaged">Damaged</option>
-                    </select>
-                    </>
-                    )}
+                    {isPrintMode ? "Call No." : "Status"}
                   </th>
                   <th
                     scope="col"
-                    className="px-4 py-1 font-normal sticky top-0 z-10 bg-emerald-500"
+                    className="w-32 px-4 py-3 text-right text-[13px] font-semibold sticky top-0 z-10 bg-emerald-500"
                   >
                     Action
                   </th>
@@ -420,14 +471,14 @@ function BookManagement() {
                 {visibleBooks.map((book) => (
                   <tr
                     key={book.barcode}
-                    className={`border-b border-stone-300 font-semibold text-stone-600 transition-colors hover:bg-emerald-100 ${
+                    className={`text-stone-600 transition-colors hover:bg-emerald-50 [&>td]:border-b [&>td]:border-stone-200 ${
                       checkedBarcodes.includes(book.barcode) ? "bg-emerald-50" : ""
                     }`}
                   >
 
                     {/* Checkbox row, Only show in Remove Books Mode */}
                     {isSelectMode && (
-                      <td className="px-3 py-1.5">
+                      <td className="px-4 py-3">
                         <input
                         type="checkbox"
                         aria-label={`Select ${book.barcode}`}
@@ -438,22 +489,29 @@ function BookManagement() {
                       </td>
                     )}
 
-                    <td className="px-4 py-1.5 text-sm">{book.barcode}</td>
-                    <td className="px-4 py-1.5 text-sm whitespace-normal wrap-anywhere">
-                      <span className="font-semibold text-stone-600">
+                    {/* BOOK ID AREA (grey chip) */}
+                    <td className="px-4 py-3">
+                      <span className="rounded-lg bg-stone-100 px-2 py-1 font-mono text-[13px] font-semibold whitespace-nowrap text-stone-700">
+                        {book.barcode}
+                      </span>
+                    </td>
+
+                    {/* BOOK TITLE AREA: main title bold, subtitle below */}
+                    <td className="px-4 py-3 text-sm whitespace-normal wrap-anywhere">
+                      <span className="font-bold uppercase text-stone-700">
                         {book.book_title.split(": ")[0]}
                       </span>
                       {book.book_title.includes(": ") && (
-                        <span className="block font-medium text-stone-600">
+                        <span className="mt-0.5 block text-[13px] text-stone-500">
                           {book.book_title.split(": ").slice(1).join(": ")}
                         </span>
                       )}
                     </td>
-                    <td className="px-2 py-1.5 text-sm text-stone-600 whitespace-normal wrap-anywhere">
+                    <td className="px-4 py-3 text-sm text-stone-600 whitespace-normal wrap-anywhere">
                       {book.author}
                     </td>
                     {/* One line per ISBN, "—" when the book has none */}
-                    <td className="px-4 py-1.5 text-sm text-stone-600 whitespace-normal wrap-anywhere">
+                    <td className="px-4 py-3 font-mono text-[13px] leading-relaxed text-stone-600 whitespace-normal wrap-anywhere">
                       {book.isbn_13 || book.isbn_10 ? (
                         <>
                           {book.isbn_10 && (
@@ -467,30 +525,50 @@ function BookManagement() {
                         "—"
                       )}
                     </td>
-                    <td className="px-4 py-1.5 text-sm text-stone-600 capitalize">
-                      {isPrintMode
-                      ? [book.ddc_number, book.author_number].filter(Boolean).join(" ") || "-"
-                      : book.status}
+
+                    {/* STATUS AREA: colored pill w/ dot | PRINT MODE: call no. */}
+                    <td className="px-4 py-3 text-sm">
+                      {isPrintMode ? (
+                        <span className="font-mono text-[13px] text-stone-700">
+                          {[book.ddc_number, book.author_number].filter(Boolean).join(" ") || "-"}
+                        </span>
+                      ) : (
+                        <span
+                          className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-bold capitalize ${
+                            (STATUS_PILL[book.status] ?? STATUS_PILL.other).pill
+                          }`}
+                        >
+                          <span aria-hidden="true" className={`size-[7px] rounded-full ${(STATUS_PILL[book.status] ?? STATUS_PILL.other).dot}`} />
+                          {book.status}
+                        </span>
+                      )}
                     </td>
-                    <td className="px-3">
+
+                    {/* ACTION AREA: round outlined icon buttons */}
+                    <td className="px-4 py-3">
+                      <div className="flex justify-end gap-2">
                       <button
                         type="button"
                         onClick={() => {
                           setIsBookInfoOpen(true);
                           setSelectedBook(book);
                         }}
-                        className="cursor-pointer px-1 py-0.5 text-sm font-semibold text-stone-600 hover:underline"
+                        aria-label={`View ${book.barcode}`}
+                        title="View"
+                        className={actionButton}
                       >
-                        View
+                        <Icon name="eye" className="size-[17px]" />
                       </button>
 
                     {!isSelectMode && (
                       <button
                         type="button"
                         onClick={() => handleEditBook(book)}
-                        className="cursor-pointer px-1 py-0.5 text-sm font-semibold text-stone-600 hover:underline"
+                        aria-label={`Edit ${book.barcode}`}
+                        title="Edit"
+                        className={actionButton}
                       >
-                        Edit
+                        <Icon name="pencil" className="size-[17px]" />
                       </button>
                     )}
                       
@@ -498,11 +576,14 @@ function BookManagement() {
                       <button
                         type="button"
                         onClick={() => setConfirmDelete(book)}
-                        className="cursor-pointer px-1 py-0.5 text-sm font-semibold text-red-600 hover:underline"
+                        aria-label={`Delete ${book.barcode}`}
+                        title="Delete"
+                        className={`${actionButton} text-red-600 hover:border-red-500 hover:bg-red-50 hover:text-red-600`}
                       >
-                        Delete
+                        <Icon name="trash" className="size-[17px]" />
                       </button>
                     )}
+                      </div>
                     </td>
                   </tr>
                 ))}
@@ -537,7 +618,7 @@ function BookManagement() {
                 {/* If backend fails show this conditional error message from "setError useState"*/}
                 {error && (
                   <tr>
-                    <td colSpan={isSelectMode? 7 : 6} className="text-center">
+                    <td colSpan={isSelectMode ? 7 : 6} className="text-center">
                       <p role="alert" className="mt-6 text-sm text-red-600">
                         {error}
                       </p>
@@ -547,6 +628,12 @@ function BookManagement() {
               </tbody>
             </table>
           </div>
+
+          {/* ===== FOOTER: how many copies are showing ===== */}
+          <p className="mt-4 text-sm text-stone-500">
+            Showing <span className="font-bold text-stone-700">{visibleBooks.length}</span>{" "}
+            {visibleBooks.length === 1 ? "copy" : "copies"}
+          </p>
 
           {/* Book Info Modal */}
           {isBookInfoOpen && (

@@ -105,6 +105,28 @@
   }
 }
 
+/* ===== BOOK TABLE SCROLLBAR (book_management.jsx, class "table-scroll") ===== */
+/* Thin rounded scrollbar that starts BELOW the green table header (not beside it) */
+.table-scroll::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+
+/* margin-top = height of the table header, so the track starts under it */
+.table-scroll::-webkit-scrollbar-track {
+  margin-top: 44px;
+  background: transparent;
+}
+
+.table-scroll::-webkit-scrollbar-thumb {
+  background: #d6d3d1;
+  border-radius: 999px;
+}
+
+.table-scroll::-webkit-scrollbar-thumb:hover {
+  background: #a8a29e;
+}
+
 
 /* Loading Animation */
 /* Loading Animation: orange line grows under the text */
