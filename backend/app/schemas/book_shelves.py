@@ -24,3 +24,8 @@ class BookShelfAssign(BaseModel):
 # Selected Books Shelf Assign
 class AssignBookShelf(BaseModel):
     selected_books: list[str]
+    
+# Section Dropdown for Add/Edit Shelf form
+class SectionItem(BaseModel):
+    id: int
+    section_name: str

@@ -5,7 +5,7 @@ from sqlalchemy.orm import Session
 from app.database import get_db
 from app.models.book_shelves import sections_table, book_shelves_table
 from app.models.book_management import books_table, book_copies_table, categories_table, isbn_table
-from app.schemas.book_shelves import BookShelvesTable, BookShelfAssign, AssignBookShelf
+from app.schemas.book_shelves import BookShelvesTable, BookShelfAssign, AssignBookShelf, SectionItem
 
 router = APIRouter(prefix="/shelves", tags=["Book shelves"])
 
@@ -29,6 +29,21 @@ def shelf_list(db: Session = Depends(get_db)):
         .outerjoin(book_copies_table, book_copies_table.shelf_id == book_shelves_table.id)
         .group_by(book_shelves_table.id, sections_table.section_name)
         .order_by(book_shelves_table.shelf_code)
+    )
+
+    return db.execute(query).mappings().all()
+
+
+# Endpoint para sa Section dropdown ng Add / Edit Shelf form
+@router.get("/sections", response_model=list[SectionItem])
+def section_list(db: Session = Depends(get_db)):
+
+    query = (
+        select(
+            sections_table.id,
+            sections_table.section_name,
+        )
+        .order_by(sections_table.id)
     )
 
     return db.execute(query).mappings().all()

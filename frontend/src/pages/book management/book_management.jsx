@@ -34,7 +34,6 @@ function BookManagement() {
   const [searchText, setSearchText] = useState("");
   const [searchBy, setSearchBy] = useState("book_title");
   const [selectedBook, setSelectedBook] = useState(null);
-  const [isAssignMode, setIsAssignMode] = useState(false);
   const [loading, setLoading] = useState(true);
   const [addOption, setAddOption] = useState(false);
   const [isOpenLibraryOpen, setIsOpenLibraryOpen] = useState(false);
@@ -186,7 +185,6 @@ function BookManagement() {
             type="button"
             onClick={() => {
               setActiveTab("books");
-              setIsAssignMode(false);
               setIsRemoveMode(false);
               setCheckedBarcodes([]);
               setShowSelected(false);
@@ -232,7 +230,6 @@ function BookManagement() {
             type="button"
             onClick={() => {
               setActiveTab("shelves");
-              setIsAssignMode(false);
               setIsRemoveMode(false);
               setCheckedBarcodes([]);
               setShowSelected(false);
@@ -266,14 +263,8 @@ function BookManagement() {
         </div>
       </div>
 
-      {/* Memory box for book_shelves with "Assign" mode */}
-      {activeTab === "shelves" && (
-        <BookShelves
-          assignMode={isAssignMode}
-          onStartAssign={() => setIsAssignMode(true)}
-          onCancelAssign={() => setIsAssignMode(false)}
-        />
-      )}
+      {/* Book Shelves page (Assign Books opens its popup for the selected shelf) */}
+      {activeTab === "shelves" && <BookShelves />}
 
       {activeTab === "books" && (
         <>

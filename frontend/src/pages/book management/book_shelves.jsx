@@ -1,7 +1,9 @@
 import { useEffect, useState } from "react";
+import { Icon } from "../../components/icons";
 import ShelfAssign from "../../modals/bookManagement/shelf_assign";
 import ShelfView from "../../modals/bookManagement/shelf_view";
-import { Icon } from "../../components/icons";
+import ShelfForm from "../../modals/bookManagement/shelf_form";
+
 
 // Section pill colors (matched by the section name, grey if not in the list)
 const sectionColor = (sectionName = "") => {
@@ -13,7 +15,7 @@ const sectionColor = (sectionName = "") => {
   return "bg-stone-100 text-stone-600";
 };
 
-function BookShelves({ onStartAssign, onCancelAssign, assignMode }) {
+function BookShelves() {
   const [shelves, setShelves] = useState([]);
   const [error, setError] = useState(null);
   const [selectedShelf, setSelectedShelf] = useState(null);
@@ -21,6 +23,8 @@ function BookShelves({ onStartAssign, onCancelAssign, assignMode }) {
   const [isShelfViewOpen, setIsShelfViewOpen] = useState(false);
   const [saveSuccess, setSaveSuccess] = useState(null);
   const [loading, setLoading] = useState(true);
+  const [isShelfFormOpen, setIsShelfFormOpen] = useState(false);
+  const [isEditShelfFormOpen, setIsEditShelfFormOpen] = useState(false);
 
   const loadshelves = () => {
     fetch("/shelves")
@@ -81,30 +85,8 @@ useEffect(() => {
           />
         </div>
 
-        {/* Wrapper for SHELVES OPTIONS */}
-        {assignMode ? (
-          /* ASSIGN MODE: title + CANCEL */
-          <div className="flex items-center gap-3 rounded-[10px] border border-stone-300 bg-white px-3 py-1.5">
-            <h3 className="text-[13px] font-bold tracking-wide text-emerald-700">
-              SELECT A SHELF AND ASSIGN BOOKS
-            </h3>
-
-            {/* CANCEL: leaves assign mode and goes back to the normal shelves page */}
-            <button
-              type="button"
-              onClick={() => {
-                onCancelAssign();
-                setSelectedShelf(null);
-              }}
-              className={optionButton}
-            >
-              <Icon name="close" className="size-3.5" />
-              Cancel
-            </button>
-          </div>
-        ) : (
-          /* Normal default page for book shelves: "Selected: CODE · View · Edit · Delete" */
-          <div className="flex flex-wrap items-center gap-2 rounded-[10px] border border-stone-300 bg-white px-3 py-1.5">
+        {/* Wrapper for SHELVES OPTIONS: "Selected: CODE · View · Edit · Delete" */}
+        <div className="flex flex-wrap items-center gap-2 rounded-[10px] border border-stone-300 bg-white px-3 py-1.5">
             <p className="text-[13px] text-stone-500">
               Selected:{" "}
               <span className="font-mono font-bold text-stone-700">
@@ -121,15 +103,19 @@ useEffect(() => {
               className={optionButton}
             >
               <Icon name="eye" className="size-3.5" />
-              View
+              View Shelf
             </button>
             <button
               type="button"
+              onClick={() => {
+                setIsEditShelfFormOpen(true);
+                setSaveSuccess(null);
+              }}
               disabled={!selectedShelf}
               className={optionButton}
             >
               <Icon name="pencil" className="size-3.5" />
-              Edit
+              Edit Shelf
             </button>
             <button
               type="button"
@@ -137,35 +123,38 @@ useEffect(() => {
               className={`${optionButton} border-red-300 text-red-600 hover:border-red-500 hover:text-red-700 disabled:hover:border-red-300 disabled:hover:text-red-600`}
             >
               <Icon name="trash" className="size-3.5" />
-              Delete
+              Delete Shelf
             </button>
           </div>
-        )}
 
-        {/* wrapper for ADD, ASSIGN buttons (right side, normal page only) */}
-        {!assignMode && (
-          <div className="ml-auto flex flex-wrap items-center gap-2">
-            <button
-              type="button"
-              /* Button operation that hides shelves option buttons and assign button */
-              onClick={() => {
-                onStartAssign();
-                setSelectedShelf(null);
-              }}
-              className="inline-flex cursor-pointer items-center gap-1.5 rounded-[10px] border border-stone-300 bg-white px-3 py-2 text-[13px] font-semibold text-stone-600 transition-colors hover:border-emerald-600 hover:text-emerald-700"
-            >
-              <Icon name="swap" className="size-4 text-emerald-600" />
-              Assign Books
-            </button>
-            <button
-              type="button"
-              className="inline-flex cursor-pointer items-center gap-1.5 rounded-[10px] border border-emerald-600 bg-emerald-600 px-3 py-2 text-[13px] font-semibold text-white shadow-[0_6px_14px_rgba(5,150,105,0.3)] transition-colors hover:bg-emerald-700"
-            >
-              <Icon name="plus" className="size-4" />
-              Add Shelf
-            </button>
-          </div>
-        )}
+        {/* wrapper for ADD, ASSIGN buttons (right side) */}
+        <div className="ml-auto flex flex-wrap items-center gap-2">
+          {/* ASSIGN BOOKS: opens the "assign books" popup for the selected shelf (select a shelf first) */}
+          <button
+            type="button"
+            disabled={!selectedShelf}
+            title={selectedShelf ? undefined : "Select a shelf first"}
+            onClick={() => {
+              setIsShelfAssignOpen(true);
+              setSaveSuccess(null);
+            }}
+            className="inline-flex cursor-pointer items-center gap-1.5 rounded-[10px] border border-stone-300 bg-white px-3 py-2 text-[13px] font-semibold text-stone-600 transition-colors hover:border-emerald-600 hover:text-emerald-700 disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:border-stone-300 disabled:hover:text-stone-600"
+          >
+            <Icon name="swap" className="size-4 text-emerald-600" />
+            Assign Books
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              setIsShelfFormOpen(true);
+              setSaveSuccess(null);
+            }}
+            className="inline-flex cursor-pointer items-center gap-1.5 rounded-[10px] border border-emerald-600 bg-emerald-600 px-3 py-2 text-[13px] font-semibold text-white shadow-[0_6px_14px_rgba(5,150,105,0.3)] transition-colors hover:bg-emerald-700"
+          >
+            <Icon name="plus" className="size-4" />
+            Add Shelf
+          </button>
+        </div>
       </div>
 
       {saveSuccess && (
@@ -197,19 +186,11 @@ useEffect(() => {
               <th scope="col" className="w-[30%] px-4 py-3 text-[13px] font-semibold">
                 Used / Max
               </th>
-
-              {/* ("ITO AY CONDITION WRAPPER")/ASSIGN Column when ASSIGN MODE IS ACTIVATED, SHOW THIS  */}
-              {assignMode && (
-                <th scope="col" className="w-32 px-4 py-3 text-[13px] font-semibold">
-                  Action
-                </th>
-              )}
             </tr>
           </thead>
           <tbody>
             {shelves.map((shelf) => {
-              const isSelected =
-                !assignMode && selectedShelf?.shelf_code === shelf.shelf_code;
+              const isSelected = selectedShelf?.shelf_code === shelf.shelf_code;
 
               // How full the shelf is (null = no max capacity set)
               const percent = shelf.max_capacity
@@ -223,15 +204,9 @@ useEffect(() => {
               return (
                 <tr
                   key={shelf.shelf_code}
-                  onClick={
-                    assignMode
-                      ? undefined
-                      : () => setSelectedShelf(isSelected ? null : shelf)
-                  }
+                  onClick={() => setSelectedShelf(isSelected ? null : shelf)}
                   aria-selected={isSelected}
-                  className={`text-stone-600 transition-colors [&>td]:border-b [&>td]:border-stone-200 ${
-                    assignMode ? "" : "cursor-pointer"
-                  } ${isSelected ? "bg-emerald-50 [&>td:first-child]:shadow-[inset_4px_0_0_#059669]" : "hover:bg-emerald-50"}`}
+                  className={`cursor-pointer text-stone-600 transition-colors [&>td]:border-b [&>td]:border-stone-200 ${isSelected ? "bg-emerald-50 [&>td:first-child]:shadow-[inset_4px_0_0_#059669]" : "hover:bg-emerald-50"}`}
                 >
                   {/* BOOK SHELF AREA (grey chip) */}
                   <td className="px-4 py-3">
@@ -290,31 +265,13 @@ useEffect(() => {
                       )}
                     </div>
                   </td>
-
-                  {/* CONDITION LINE for Action tab */}
-                  {assignMode && (
-                    <td className="px-4 py-3">
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setIsShelfAssignOpen(true);
-                          setSelectedShelf(shelf);
-                          setSaveSuccess(null)
-                        }}
-                        className="inline-flex cursor-pointer items-center gap-1 rounded-lg bg-emerald-600 px-2.5 py-1 text-xs font-semibold text-white transition-colors hover:bg-emerald-700"
-                      >
-                        <Icon name="plus" className="size-3.5" />
-                        Assign
-                      </button>
-                    </td>
-                  )}
                 </tr>
               );
             })}
 
             {loading && (
                 <tr>
-                  <td colSpan={assignMode ? 6 : 5} role="status" className="py-6 text-center">
+                  <td colSpan={5} role="status" className="py-6 text-center">
                     <p className="loader mt-3 text-sm font-semibold text-stone-600">Loading shelves...</p>
                   </td>
                 </tr>
@@ -323,7 +280,7 @@ useEffect(() => {
             {error && (
               <tr>
                 <td
-                  colSpan={assignMode ? 6 : 5}
+                  colSpan={5}
                   role="alert"
                   className="py-6 text-center text-sm text-red-600"
                 >
@@ -338,7 +295,7 @@ useEffect(() => {
       {/* ===== FOOTER: hint + totals | color legend ===== */}
       <div className="mt-4 flex flex-wrap items-center justify-between gap-3 text-sm text-stone-500">
         <p>
-          {assignMode ? "Click Assign on a shelf" : "Click a row to select a shelf"}
+          Click a row to select a shelf, then View or Assign Books
           {" · "}
           <span className="font-bold text-stone-700">{shelves.length}</span> {shelves.length === 1 ? "shelf" : "shelves"}
           {" · "}
@@ -380,6 +337,19 @@ useEffect(() => {
             loadshelves();
             setSaveSuccess(message);
           }}
+        />
+      )}
+
+      {isShelfFormOpen && (
+        <ShelfForm
+          onClose={() => setIsShelfFormOpen(false)}
+        />
+      )}
+
+      {isEditShelfFormOpen && (
+        <ShelfForm isEdit
+          shelf={selectedShelf}
+          onClose={() => setIsEditShelfFormOpen(false)}
         />
       )}
     </section>
